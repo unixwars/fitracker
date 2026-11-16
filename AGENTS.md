@@ -91,3 +91,15 @@ Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-
 - Minimize kv cache misses. Every tool call must have a timeout, every response to the user must be possible to react to and respond to within a minute.
 
 - No walls of text, at most a few paragraphs, ideally one. Use Bottom Line Up Front communication style with the user.
+
+# Devcontainer
+
+This project is developed in a [devbox](https://github.com/unixwars/devbox),
+but does not require it. That's why no .devcontainer directory exists.
+If enviornment .env files are not defined, it means work is happening in the
+container. Never print env/secrets; in the container secrets are in a private
+sops repository: use them `with-secrets <project> <env> -- <cmd>`
+Github tokens should be stored there as well. Never print, commit, or paste
+secrets in chat. If `gh auth status` fails, ask the user; do not look for other
+credentials. Push feature branches only, and open PRs against `dev` unless
+told otherwise.
