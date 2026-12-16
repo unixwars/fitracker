@@ -28,4 +28,4 @@ Then delete the Pages project and the redirect URI, and run `npx --yes wrangler@
 ## Result
 
 - 2026-12-16, Chrome on desktop (not an installed app): `state: match`, `cookie: true`.
-- iPhone installed app: not run. Due before the pull request (decided 2026-12-16: build first).
+- iPhone installed app: not run here. The spike is retired; check S7 in `docs/verification-checklist.md` covers it with the real app, before the pull request.
