@@ -59,7 +59,8 @@ The first deploy creates the project. Then add your hostname under **Custom doma
 to the API key's HTTP referrers. To release, rebuild and run the same deploy command.
 
 Run Wrangler through `pnpm dlx`, not as a dependency, and leave pnpm's ignored build scripts
-for `esbuild` and `workerd` unapproved: neither is needed to upload static files.
+for `esbuild` and `workerd` unapproved: neither is needed to upload the files or to bundle `functions/`, which Wrangler
+deploys along with them when run from the repository root.
 
 **Git-connected** (optional, builds on every push to `main`). Open the project's **Settings** tab,
 under *Build* click **Connect** next to *Git repository*, and authorize the repo. This works on a
@@ -99,7 +100,8 @@ browser to Google. It needs Cloudflare Pages and the app served at the root of i
 3. Build with `VITE_AUTH_SERVER=1` and deploy from the repository root, so that `functions/` is included. For a
    Git-connected project add `VITE_AUTH_SERVER` under *Variables and secrets*.
 
-Preview deployments and `pnpm dev` keep the hourly sign-in (each server address needs its own redirect URI).
+`pnpm dev` keeps the hourly sign-in. The server sign-in works only on addresses registered as redirect URIs, so do not
+set `VITE_AUTH_SERVER` for preview builds.
 
 ## 4. First run
 
