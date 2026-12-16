@@ -47,12 +47,18 @@ export const CATEGORIES = {
   ranges: { rows: 'Categories!A2:C', header: 'Categories!A1:C1' },
 } as const
 
+export const SETTINGS = { tab: 'Settings' } as const
+export const BUDGETS = { tab: 'Budgets' } as const
+
 export const REFERENCE = {
-  base: 'Settings!B1',
+  base: `${SETTINGS.tab}!B1`,
   accounts: ACCOUNTS.ranges.rows,
   categories: CATEGORIES.ranges.rows,
-  budgets: 'Budgets!A2:D',
+  budgets: `${BUDGETS.tab}!A2:D`,
 } as const
+
+/** The formula tabs: the app never writes to them. */
+export const VIEW_TABS = ['Expenses', 'Income', 'Transfers', 'Monthly Summary', 'Annual Summary', 'Balances'] as const
 
 export const RATES = { tab: 'Rates', firstRow: 2, ranges: { rows: 'Rates!A2:C', months: 'Rates!A2:A' } } as const
 

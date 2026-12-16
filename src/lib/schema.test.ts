@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import gs from '../../template/build-template.gs?raw'
-import { ACCOUNTS, BOOK_VERSION, CATEGORIES, LEDGER, REFERENCE, SNAPSHOTS, rateFormula, rowRange } from './schema'
+import { ACCOUNTS, BOOK_VERSION, BUDGETS, CATEGORIES, LEDGER, RATES, REFERENCE, SETTINGS, SNAPSHOTS, VIEW_TABS, rateFormula, rowRange } from './schema'
 
 // Pulls a JS array literal such as `LEDGER: ['id', 'date']` out of the template script's HEADERS object.
 function templateHeaders(name: string): string[] {
@@ -33,6 +33,15 @@ describe('v3 schema', () => {
     expect(LEDGER.headers).toEqual(templateHeaders('LEDGER'))
     expect(SNAPSHOTS.headers).toEqual(templateHeaders('SNAPSHOTS'))
     expect(/const SCHEMA_VERSION = '(\d+)'/.exec(gs)?.[1]).toBe(String(BOOK_VERSION))
+  })
+})
+
+describe('tab names', () => {
+  it('are exactly the tabs the template script builds', () => {
+    const block = gs.slice(gs.indexOf('const TAB = {'))
+    const inScript = [...block.slice(0, block.indexOf('};')).matchAll(/'([^']+)'/g)].map((m) => m[1])
+    const inSchema = [LEDGER, SNAPSHOTS, SETTINGS, ACCOUNTS, CATEGORIES, BUDGETS, RATES].map((t) => t.tab as string).concat(VIEW_TABS)
+    expect(inSchema).toEqual(inScript)
   })
 })
 
