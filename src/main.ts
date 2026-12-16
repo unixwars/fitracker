@@ -4,6 +4,8 @@ import App from './App.svelte'
 import { AppState, type Env } from './lib/app.svelte'
 import { createAuth, kvTokenStore } from './lib/auth'
 import { fetchAccountEmail } from './lib/driveAbout'
+import { createServerAuth } from './lib/serverAuth'
+import { signInReturn } from './lib/signInReturn'
 import { createKv } from './lib/kv'
 import { pickSheet } from './lib/picker'
 import { copyTemplate } from './lib/driveCopy'
@@ -20,13 +22,19 @@ async function makeEnv(): Promise<Env> {
     const { createFakeEnv } = await import('./lib/devFake')
     return createFakeEnv()
   }
-  const auth = createAuth(import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '', Date.now, kvTokenStore(createKv(indexedDB, 'fitracker-auth')))
+  const store = kvTokenStore(createKv(indexedDB, 'fitracker-auth'))
+  const auth = import.meta.env.VITE_AUTH_SERVER === '1'
+    ? createServerAuth({ fetch: (...a) => fetch(...a), navigate: (url) => location.assign(url), online: () => navigator.onLine, store })
+    : createAuth(import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '', Date.now, store)
+  const { failed, cleanUrl } = signInReturn(location.href)
+  if (failed) history.replaceState(null, '', cleanUrl)
   await auth.restore() // a token still valid from the last visit means no sign-in at all
   return {
     storage: localStorage,
     idb: indexedDB,
     api: createSheetsApi(() => auth.token()),
     auth,
+    signInFailed: failed,
     account: () => { const t = auth.token(); return t ? fetchAccountEmail(t) : Promise.resolve(null) },
     pick: () => {
       const token = auth.token()

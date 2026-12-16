@@ -1,6 +1,8 @@
 // Offline end-to-end mode (VITE_FAKE_SHEETS=1): an in-memory sheet, no Google involved.
 import type { Env } from './app.svelte'
 import type { Auth } from './auth'
+import { createServerAuth } from './serverAuth'
+import { signInReturn } from './signInReturn'
 import { todayLocal, type Entry } from './rows'
 import { createFakeSheets } from './sheets/fakeSheets'
 import { DEFAULT_REFERENCE, seedLedger } from './sheets/fixtures'
@@ -32,7 +34,12 @@ export function createFakeEnv(): Env {
   fake.book(FAKE_ID).title = 'Fitracker (demo)'
   // ?signedout starts without a token (as a first-time visitor); signing in gives one.
   let token: string | null = window.location.search.includes('signedout') ? null : 'fake'
-  const auth: Auth = { token: () => token, signIn: async () => { token = 'fake' }, silentSignIn: async () => token !== null, signOut: () => undefined, onExpired: () => undefined, onExpiring: () => undefined }
+  // ?serverauth uses the real sign-in server client; the end-to-end tests answer its /api/auth/ requests.
+  const serverAuth = window.location.search.includes('serverauth')
+  const fakeAuth: Auth = { token: () => token, signIn: async () => { token = 'fake' }, silentSignIn: async () => token !== null, signOut: () => undefined, onExpired: () => undefined, onExpiring: () => undefined }
+  const auth = serverAuth
+    ? createServerAuth({ fetch: (...a) => fetch(...a), navigate: (url) => window.location.assign(url), online: () => navigator.onLine })
+    : fakeAuth
   // ?unlinked starts on the first-run screen; otherwise the fake sheet is linked unless the device already stored a link.
   const linkedByDefault = !window.location.search.includes('unlinked')
   const storage = {
@@ -40,5 +47,5 @@ export function createFakeEnv(): Env {
     setItem: (k: string, v: string) => window.localStorage.setItem(k, v),
   }
   ;(window as unknown as { __fake: unknown }).__fake = fake
-  return { storage, idb: indexedDB, api: fake, auth, account: async () => 'demo@example.test', pick: async () => (window.location.search.includes('pickcancel') ? null : FAKE_ID), copyTemplate: async () => FAKE_ID, fake: true, ttlMs: 0 }
+  return { storage, idb: indexedDB, api: fake, auth, account: async () => 'demo@example.test', pick: async () => (window.location.search.includes('pickcancel') ? null : FAKE_ID), copyTemplate: async () => FAKE_ID, fake: !serverAuth, signInFailed: signInReturn(window.location.href).failed, ttlMs: 0 }
 }

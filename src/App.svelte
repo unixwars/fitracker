@@ -39,6 +39,7 @@
       <button class="secondary" data-no-silent onclick={() => app.reconnect()}>{messages.reconnect}</button>
     </div>
   {/if}
+  {#if app.signInProblem}<div class="banner warn" role="alert" data-testid="sign-in-problem">{app.signInProblem}</div>{/if}
   {#if app.status === 'newer'}<div class="banner warn" role="alert">{messages.newerBanner}</div>{/if}
   {#if app.status === 'unrecognised'}<div class="banner warn" role="alert" data-testid="unrecognised">{messages.unrecognisedBanner}</div>{/if}
 

@@ -135,3 +135,11 @@ test('opening an old entry that has no place does not fill one from GPS', async 
   await page.waitForTimeout(800)
   await expect(page.getByTestId('place')).toHaveValue('')
 })
+
+test('the service worker leaves the sign-in server alone', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined))
+  await page.reload() // now controlled by the service worker
+  expect((await page.goto('/api/auth/x'))!.fromServiceWorker()).toBe(false)
+  expect((await page.goto('/anything-else'))!.fromServiceWorker()).toBe(true) // the control: it is in charge
+})

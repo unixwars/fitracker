@@ -5,7 +5,7 @@ import { AppState, type Env } from './app.svelte'
 import type { Auth } from './auth'
 import { messages } from './messages'
 import { makeOp } from './outbox'
-import { ApiError } from './errors'
+import { ApiError, AuthExpired } from './errors'
 import { ledgerRowValues, todayLocal, type Entry } from './rows'
 import { META_KEY } from './schema'
 import { createFakeSheets, type FakeSheets } from './sheets/fakeSheets'
@@ -434,5 +434,186 @@ describe('a token for the wrong Google account', () => {
     await app.init()
     expect(signOut).not.toHaveBeenCalled()
     expect(app.status).toBe('error')
+  })
+})
+
+describe('staying signed in through the sign-in server', () => {
+  type Outcome = 'ok' | 'refused' | 'unavailable' | 'broken'
+  function server(initial: Outcome = 'ok') {
+    let tok: string | null = null
+    let last: Outcome = initial
+    const state = { next: initial, expiring: () => {}, gate: null as Promise<void> | null }
+    const auth = {
+      token: () => tok,
+      // Like the real one, it never settles: the page leaves for Google.
+      signIn: vi.fn((before?: () => void) => { before?.(); return new Promise<void>(() => {}) }),
+      silentSignIn: vi.fn(async () => {
+        await state.gate
+        last = state.next
+        if (last === 'ok') tok = 't'
+        return last === 'ok'
+      }),
+      signOut: vi.fn(() => { tok = null }),
+      onExpired: () => undefined,
+      onExpiring: (fn: () => void) => { state.expiring = fn },
+      background: { refused: () => last === 'refused', broken: () => last === 'broken', invalidate: vi.fn(() => { tok = null }) },
+    } satisfies Auth
+    return { auth, state }
+  }
+  const signedOut = (data: Map<string, string>) => data.get('fitracker.signedOut')
+
+  it('renews at launch without a tap and syncs', async () => {
+    const { auth } = server()
+    const { app } = setup({ auth })
+    await app.init()
+    expect(auth.silentSignIn).toHaveBeenCalledTimes(1)
+    expect(app.signedIn).toBe(true)
+    expect(app.status).toBe('ok')
+    expect(app.reconnectNeeded).toBe(false)
+  })
+  it('renews at launch with no sheet linked, and Create tapped meanwhile does not send the person to Google', async () => {
+    const { auth, state } = server()
+    let release!: () => void
+    state.gate = new Promise<void>((r) => (release = r))
+    const { app } = setup({ auth, linked: false, copy: async () => null })
+    const started = app.init()
+    await vi.waitFor(() => expect(auth.silentSignIn).toHaveBeenCalled())
+    const tapped = app.createFromTemplate()
+    release()
+    await Promise.all([started, tapped])
+    expect(auth.signIn).not.toHaveBeenCalled()
+  })
+  it('Reconnect after Sign out clears the remembered sign-out before leaving, and the next launch renews', async () => {
+    const { auth } = server()
+    const first = setup({ auth })
+    await first.app.init()
+    first.app.signOut()
+    void first.app.reconnect()
+    expect(signedOut(first.data)).toBe('')
+    const again = new AppState(first.env)
+    await again.init()
+    expect(again.signedIn).toBe(true)
+  })
+  it('a remembered sign-out stays signed out, tells the server again, and never renews', async () => {
+    const { auth } = server()
+    const s = setup({ auth })
+    s.data.set('fitracker.signedOut', '1')
+    const app = new AppState(s.env)
+    await app.init()
+    expect(auth.signOut).toHaveBeenCalledTimes(1)
+    expect(auth.silentSignIn).not.toHaveBeenCalled()
+    expect(app.reconnectNeeded).toBe(true)
+  })
+  it('a refused renewal shows Reconnect when a sheet is linked', async () => {
+    const { app } = setup({ auth: server('refused').auth })
+    await app.init()
+    expect(app.reconnectNeeded).toBe(true)
+  })
+  it('a refused renewal shows nothing to a first-time visitor', async () => {
+    const { app } = setup({ auth: server('refused').auth, linked: false })
+    await app.init()
+    expect(app.reconnectNeeded).toBe(false)
+    expect(app.signInProblem).toBe('')
+  })
+  it('an unavailable server shows no banner and keeps the entry; the next sync sends it', async () => {
+    const { auth, state } = server('unavailable')
+    const { app, fake } = setup({ auth })
+    await app.init()
+    await app.save(e('z'), {})
+    await vi.waitFor(() => expect(auth.silentSignIn).toHaveBeenCalledTimes(2))
+    expect(app.reconnectNeeded).toBe(false)
+    expect(app.pendingCount).toBe(1)
+    state.next = 'ok'
+    await app.sync()
+    await vi.waitFor(() => expect(app.pendingCount).toBe(0))
+    expect(fake.book('S1').get('Ledger!A3')?.v).toBe('z')
+  })
+  it('a tap never renews', async () => {
+    const { auth } = server('refused')
+    const { app } = setup({ auth })
+    await app.init()
+    auth.silentSignIn.mockClear()
+    expect(await app.trySilent(true)).toBe(false)
+    expect(auth.silentSignIn).not.toHaveBeenCalled()
+  })
+  it('renews when the token is about to expire', async () => {
+    const { auth, state } = server()
+    const { app } = setup({ auth })
+    await app.init()
+    state.expiring()
+    expect(auth.silentSignIn).toHaveBeenCalledTimes(2)
+  })
+  it('shows that a sign-in did not finish', async () => {
+    const { env } = setup({ auth: server('refused').auth })
+    const app = new AppState({ ...env, signInFailed: true })
+    await app.init()
+    expect(app.signInProblem).toBe(messages.signInFailed)
+  })
+  it('a Google 401 with a token held renews once, then asks to reconnect', async () => {
+    const { auth } = server()
+    const { app, fake } = setup({ auth })
+    fake.batchGet = async () => { throw new AuthExpired() }
+    await app.init()
+    expect(auth.background.invalidate).toHaveBeenCalled()
+    expect(auth.silentSignIn).toHaveBeenCalledTimes(2)
+    expect(app.reconnectNeeded).toBe(true)
+  })
+  it('a Google 401 that the renewal cures leaves no banner', async () => {
+    const { auth } = server()
+    const { app, fake } = setup({ auth })
+    const real = fake.batchGet.bind(fake)
+    let failed = false
+    fake.batchGet = async (...a) => { if (!failed) { failed = true; throw new AuthExpired() } return real(...a) }
+    await app.init()
+    expect(app.status).toBe('ok')
+    expect(app.signedIn).toBe(true)
+    expect(app.reconnectNeeded).toBe(false)
+  })
+  it('says at once that sign-in cannot be reached when the server is broken', async () => {
+    const { app } = setup({ auth: server('broken').auth })
+    await app.init()
+    expect(app.signInProblem).toBe(messages.signInUnavailable)
+  })
+  it('retries an unavailable server with growing pauses and speaks up after the third failure', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    try {
+      const { auth, state } = server('unavailable')
+      const { app } = setup({ auth })
+      await app.init()
+      expect(auth.silentSignIn).toHaveBeenCalledTimes(1)
+      await vi.advanceTimersByTimeAsync(30_000)
+      expect(auth.silentSignIn).toHaveBeenCalledTimes(2)
+      expect(app.signInProblem).toBe('')
+      await vi.advanceTimersByTimeAsync(59_999)
+      expect(auth.silentSignIn).toHaveBeenCalledTimes(2)
+      await vi.advanceTimersByTimeAsync(1)
+      expect(auth.silentSignIn).toHaveBeenCalledTimes(3)
+      expect(app.signInProblem).toBe(messages.signInUnavailable)
+      state.next = 'ok'
+      await vi.advanceTimersByTimeAsync(120_000)
+      expect(app.signedIn).toBe(true)
+      expect(app.signInProblem).toBe('')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+  it('the wrong-account path keeps the account signed in elsewhere', async () => {
+    const { auth } = server()
+    const { app, fake } = setup({ auth })
+    fake.batchGet = async () => { throw new ApiError(403, '{"error":{"status":"PERMISSION_DENIED"}}') }
+    await app.init()
+    expect(auth.signOut).toHaveBeenCalledWith({ keepGrant: true })
+  })
+  it('a Sign in that cannot leave says why instead of failing', async () => {
+    const { auth } = server('refused')
+    const { app } = setup({ auth })
+    await app.init()
+    auth.signIn.mockImplementation(async () => { throw new Error('offline') })
+    app.online = false
+    await app.reconnect()
+    expect(app.signInProblem).toBe(messages.signInNeedsConnection)
+    await app.createFromTemplate()
+    expect(app.signInProblem).toBe(messages.signInNeedsConnection)
+    expect(app.pickerHelp).toBe(false)
   })
 })

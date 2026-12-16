@@ -42,6 +42,7 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png}'],
         navigateFallback: `${base}index.html`,
+        navigateFallbackDenylist: [/^\/api\//], // the sign-in server's redirects must reach the server
         cleanupOutdatedCaches: true,
       },
     }),

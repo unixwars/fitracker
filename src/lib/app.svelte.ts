@@ -32,6 +32,7 @@ export type Env = {
   account?: () => Promise<string | null> // the email of the signed-in Google account, for display only
   ttlMs?: number // overrides the book refresh interval (the offline end-to-end mode uses 0)
   fake?: boolean
+  signInFailed?: boolean // the sign-in server sent the person back without signing them in
 }
 type Book = { entries: Entry[]; lists: Reference; rates: RateRow[]; snapshots: Snapshot[]; unreadable: Unreadable[]; overrides?: Record<string, string> }
 
@@ -40,6 +41,9 @@ const BLOCKED: Status[] = ['unlinked', 'newer', 'unrecognised']
 const CACHE_KEY = 'book'
 const currentMonth = (): string => todayLocal().slice(0, 7)
 const PRUNE_AFTER_MS = 30 * 86_400_000
+const RETRY_MS = 30_000
+const MAX_RETRY_MS = 600_000
+const FAILURES_BEFORE_MESSAGE = 3
 export const applyTheme = (theme: Theme): void => {
   if (typeof document === 'undefined') return
   if (theme === 'system') delete document.documentElement.dataset.theme
@@ -76,8 +80,15 @@ export class AppState {
   gestureTried = $state(false) // a silent sign-in inside a tap was refused: only then is the Reconnect banner shown
   private userSignedOut = false // the person signed out on purpose (kept across reloads): never sign in silently behind their back
   private silentBusy = false
+  private tapFree = $state(false) // the sign-in server is in use: a token needs no tap
+  // Only used with the sign-in server (auth.background).
+  private retryTimer: ReturnType<typeof setTimeout> | undefined
+  private renewFailures = 0
+  private tokenRejected = false // Google refused the held token during the running sync
+  private renewedAfterRejection = false // one renewal per rejection, until a sync succeeds
   device = $state<DeviceSettings>({ kind: 'expense', places: [], lastCategory: {}, theme: 'system' })
   message = $state('')
+  signInProblem = $state('') // about the sign-in server; shown on every screen
   pickerHelp = $state(false) // a link attempt ended with no sheet: the first-run screen opens the cookie help
   syncing = $state(false)
   templateCopyUrl = TEMPLATE_COPY_URL
@@ -91,7 +102,7 @@ export class AppState {
   needsAttention = $derived(this.attention.length + this.unreadable.length)
   pendingCount = $derived(pendingCount(this.ops))
   canWrite = $derived(!BLOCKED.includes(this.status))
-  reconnectNeeded = $derived(this.authExpired && !this.signedIn && (this.gestureTried || this.userSignedOut))
+  reconnectNeeded = $derived(this.authExpired && !this.signedIn && (this.gestureTried || this.userSignedOut) && (!this.tapFree || Boolean(this.sheetId)))
   sheetLink = $derived(this.sheetId ? sheetUrl(this.sheetId, this.gids.Ledger) : '')
 
   constructor(env: Env) {
@@ -100,6 +111,7 @@ export class AppState {
     this.db = createOutboxDb(env.idb)
     this.kv = createKv(env.idb)
     this.signedIn = Boolean(env.auth.token())
+    this.tapFree = Boolean(env.auth.background)
     this.userSignedOut = this.config.getSignedOut()
     this.sheetId = this.config.getSheetId()
     this.device = this.config.getDevice()
@@ -115,7 +127,7 @@ export class AppState {
     }
     this.store = createLedgerStore(this.env.api, this.sheetId, { ttlMs: this.env.ttlMs })
     this.replayer = createReplayer(this.store, this.db)
-    this.replayer.onAuthExpired(() => (this.authExpired = true))
+    this.replayer.onAuthExpired(() => this.noteRejected())
   }
 
   private async refreshAccount() {
@@ -135,6 +147,8 @@ export class AppState {
       })
     }
     this.env.auth.onExpired(() => { this.authExpired = true; this.signedIn = false; this.accountEmail = '' })
+    const background = this.env.auth.background
+    if (background) this.env.auth.onExpiring(() => void this.trySilent(false, true))
     try {
       this.ops = await this.db.all()
       await this.db.prune(PRUNE_AFTER_MS)
@@ -144,7 +158,16 @@ export class AppState {
       return
     }
     await this.loadCache()
-    // No silent sign-in here: the browser blocks Google's window unless it opens inside a tap (see the first-tap listener).
+    // Without the server there is no silent sign-in here: the browser blocks Google's window unless it opens inside a tap
+    // (see the first-tap listener).
+    if (!background) return this.sync()
+    if (this.env.signInFailed) this.signInProblem = messages.signInFailed
+    if (this.userSignedOut) {
+      if (this.online) this.env.auth.signOut() // a sign-out made offline has not reached the server yet
+    } else if (!this.signedIn) {
+      await this.trySilent() // also with no sheet linked, so the first-run screen knows who is signed in
+      return
+    }
     await this.sync()
   }
 
@@ -155,14 +178,23 @@ export class AppState {
    * Returns true when it signed in and synced.
    */
   async trySilent(fromGesture = false, force = false): Promise<boolean> {
-    if (!this.sheetId) return false // nothing to sync yet: a first-run tap (opening How it works) must not flash Google's sign-in window
+    const background = this.env.auth.background
+    // Without the server: nothing to sync yet, and a first-run tap (opening How it works) must not flash Google's window.
+    // With it: no window exists, a tap adds nothing, and offline is not a failure to count.
+    if (background ? fromGesture || !this.online : !this.sheetId) return false
     if (this.userSignedOut || this.silentBusy || (this.signedIn && !force)) return false
     if (fromGesture && this.gestureTried) return false // refused once this session: stop trying on every tap
     this.silentBusy = true
     const ok = await this.env.auth.silentSignIn().finally(() => { this.silentBusy = false })
+    if (background && this.userSignedOut) return false // signed out while the renewal ran
     if (!ok) {
-      if (fromGesture && !this.signedIn) this.gestureTried = true
+      if (background) this.renewalFailed(background)
+      else if (fromGesture && !this.signedIn) this.gestureTried = true
       return false
+    }
+    if (background) {
+      this.stopRetrying()
+      this.signInProblem = ''
     }
     const wasSignedIn = this.signedIn
     this.signedIn = true
@@ -171,6 +203,48 @@ export class AppState {
     void this.refreshAccount()
     if (!wasSignedIn) await this.sync()
     return !wasSignedIn
+  }
+
+  private renewalFailed(background: NonNullable<Auth['background']>) {
+    if (background.refused()) {
+      this.stopRetrying()
+      this.askToReconnect()
+      return
+    }
+    this.renewFailures++
+    if (background.broken() || this.renewFailures >= FAILURES_BEFORE_MESSAGE) this.signInProblem = messages.signInUnavailable
+    this.retryTimer ??= setTimeout(() => {
+      this.retryTimer = undefined
+      void this.trySilent(false, true)
+    }, Math.min(RETRY_MS * 2 ** (this.renewFailures - 1), MAX_RETRY_MS))
+  }
+
+  private stopRetrying() {
+    clearTimeout(this.retryTimer)
+    this.retryTimer = undefined
+    this.renewFailures = 0
+    if (this.signInProblem === messages.signInUnavailable) this.signInProblem = ''
+  }
+
+  private askToReconnect() {
+    this.signedIn = false
+    this.authExpired = true
+    this.gestureTried = true
+    this.accountEmail = ''
+  }
+
+  // Google refused a token we hold (revoked, for example by Sign out on another device).
+  private noteRejected() {
+    this.authExpired = true
+    this.tokenRejected = true
+  }
+
+  private async renewAfterRejection(background: NonNullable<Auth['background']>) {
+    background.invalidate()
+    this.signedIn = false
+    if (this.renewedAfterRejection) return this.askToReconnect()
+    this.renewedAfterRejection = true
+    await this.trySilent()
   }
 
   private async loadCache() {
@@ -206,11 +280,15 @@ export class AppState {
     }
     if (!this.online) return
     if (!this.env.auth.token() && !this.env.fake) {
-      this.authExpired = true
+      if (this.env.auth.background && !this.userSignedOut) {
+        this.signedIn = false
+        await this.trySilent() // syncs when it gets a token
+      } else this.authExpired = true
       return
     }
     this.syncing = true
     this.authExpired = false
+    this.tokenRejected = false
     try {
       await replayer.run()
       await this.readBook(store)
@@ -218,12 +296,17 @@ export class AppState {
       this.message = ''
       if (this.canWrite) await this.rollRates(store)
       await replayer.verify()
+      if (!this.tokenRejected) this.renewedAfterRejection = false
     } catch (err) {
       this.handleSyncError(err)
     } finally {
       this.ops = await this.db.all()
       this.syncing = false
-      if (this.again) {
+      const background = this.env.auth.background
+      if (this.tokenRejected && background) {
+        this.again = false // the renewal syncs
+        await this.renewAfterRejection(background)
+      } else if (this.again) {
         this.again = false
         void this.sync()
       }
@@ -253,11 +336,11 @@ export class AppState {
   }
 
   private handleSyncError(err: unknown) {
-    if (err instanceof AuthExpired) this.authExpired = true
+    if (err instanceof AuthExpired) this.noteRejected()
     else if (err instanceof NewerThanApp) this.status = 'newer'
     else if (err instanceof ApiError && err.status === 403 && err.message.includes('PERMISSION_DENIED')) {
       // Usually a token of another Google account than the one that owns the sheet: drop it and ask for a fresh choice.
-      this.env.auth.signOut()
+      this.env.auth.signOut({ keepGrant: true }) // this account stays signed in on its other devices
       this.setUserSignedOut(true)
       this.signedIn = false
       this.authExpired = true
@@ -470,8 +553,28 @@ export class AppState {
     void this.sync()
   }
 
+  // With the server, signing in leaves the page for Google and never returns here: the remembered sign-out is cleared on
+  // the way out, and a server that does not answer is reported. False when the person stayed signed out.
+  private async interactiveSignIn(): Promise<boolean> {
+    try {
+      await this.env.auth.signIn(() => this.setUserSignedOut(false))
+      return true
+    } catch (err) {
+      if (!this.env.auth.background) throw err
+      this.signInProblem = this.online ? messages.signInUnavailable : messages.signInNeedsConnection
+      return false
+    }
+  }
+
+  private async ensureSignedIn(): Promise<boolean> {
+    if (this.env.auth.token() || this.env.fake) return true
+    // A renewal may still be on its way (first run, back from Google): wait for it before sending the person to Google.
+    if (this.env.auth.background && !this.userSignedOut && (await this.env.auth.silentSignIn())) return true
+    return this.interactiveSignIn()
+  }
+
   async reconnect() {
-    await this.env.auth.signIn()
+    if (!(await this.interactiveSignIn())) return
     this.setUserSignedOut(false)
     this.gestureTried = false
     this.signedIn = true
@@ -480,6 +583,7 @@ export class AppState {
     await this.sync()
   }
   signOut() {
+    this.stopRetrying()
     this.env.auth.signOut()
     this.setUserSignedOut(true)
     this.signedIn = false
@@ -510,7 +614,7 @@ export class AppState {
     this.pickerHelp = false
     if (this.blockedByPending()) return
     try {
-      if (!this.env.auth.token() && !this.env.fake) await this.env.auth.signIn()
+      if (!(await this.ensureSignedIn())) return
       this.setUserSignedOut(false)
       this.signedIn = true
       void this.refreshAccount()
@@ -529,7 +633,7 @@ export class AppState {
     this.pickerHelp = false
     if (this.blockedByPending()) return
     try {
-      if (!this.env.auth.token() && !this.env.fake) await this.env.auth.signIn()
+      if (!(await this.ensureSignedIn())) return
       this.setUserSignedOut(false)
       this.signedIn = true
       void this.refreshAccount()
