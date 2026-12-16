@@ -14,6 +14,16 @@ const request = createSheetsRequest(() => auth.token())
 const go = document.getElementById('go') as HTMLButtonElement
 const log = (line: string) => { document.getElementById('log')!.textContent += line + '\n' }
 
+// What the API reports for each chart, so a refused template can be told apart from the wrong file.
+function logCharts(read: SpreadsheetBody): void {
+  for (const sheet of read.sheets) {
+    for (const chart of sheet.charts ?? []) {
+      const series = chart.spec?.basicChart ? (chart.spec.basicChart.series?.length ?? 0) : chart.spec?.pieChart?.series ? 1 : 0
+      log(`  ${sheet.properties.title} / ${chart.spec?.title} (chart ${chart.chartId}): ${series} series`)
+    }
+  }
+}
+
 async function build(): Promise<void> {
   await auth.signIn()
   const token = auth.token()
@@ -22,6 +32,7 @@ async function build(): Promise<void> {
   if (!id) return log('Cancelled.')
   log(`Reading the file you picked: ${sheetUrl(id)}`)
   const read = await request<SpreadsheetBody>('GET', `${SHEETS_BASE}/${id}?fields=${encodeURIComponent(SNAPSHOT_FIELDS)}`)
+  logCharts(read)
   const snapshot = await toTemplateSnapshot(read, script)
   log('Template read. Creating a test sheet…')
   const body = withTitle(snapshot.spreadsheet, 'Fitracker snapshot test')

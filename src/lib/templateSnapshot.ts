@@ -7,7 +7,7 @@ export const SNAPSHOT_FIELDS = 'properties,developerMetadata,namedRanges,sheets(
 
 type Cell = { userEnteredValue?: { formulaValue?: string; boolValue?: boolean; stringValue?: string; numberValue?: number }; note?: string }
 type GridData = { startRow?: number; startColumn?: number; rowData?: { values?: Cell[] }[]; rowMetadata?: object[]; columnMetadata?: object[] }
-type Chart = { spec?: { title?: string; basicChart?: { series?: { series?: unknown }[] }; pieChart?: { series?: unknown } } }
+export type Chart = { chartId?: number; spec?: { title?: string; basicChart?: { series?: { series?: unknown }[] }; pieChart?: { series?: unknown } } }
 type Sheet = { properties: { title: string }; data?: GridData[]; protectedRanges?: object[]; developerMetadata?: unknown; charts?: Chart[] }
 type Metadata = { metadataKey: string; metadataValue?: string; visibility?: string }
 export type SpreadsheetBody = { properties: Record<string, unknown>; sheets: Sheet[]; developerMetadata?: Metadata[]; namedRanges?: unknown[] }
