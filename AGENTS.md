@@ -2,7 +2,8 @@
 
 Svelte (or Preact) + TypeScript + Vite, installable PWA. Data lives in a Google Sheet,
 read and written straight from the browser through the Sheets API v4. No backend
-for data. Do not add one.
+for data. Do not add one. The one exception is the optional sign-in server in
+`functions/`, which handles sign-in only and never sees sheet data.
 
 ## Commands
 - `pnpm dev` / `pnpm build` / `pnpm preview`; `pnpm hero` regenerates `public/hero.webp` (README picture and first-run screen) before a release
@@ -37,7 +38,8 @@ for data. Do not add one.
 - **Auth.** Google Identity Services, `drive.file` scope with the Picker. The access token may be kept on the
   device so a reload or relaunch within its hour needs no new sign-in, but only in IndexedDB, together with its
   expiry time, and never in `localStorage`. Delete it on Sign out (and revoke it) and when it expires; never use
-  an expired one. Stored config is the linked spreadsheet id, device settings and that one token.
+  an expired one. Stored config is the linked spreadsheet id, device settings and that one token. With the
+  sign-in server, the refresh token exists only in its encrypted `HttpOnly` cookie, never in page code.
 - **Secrets stay out of the repo.** OAuth client ID and anything else go in `.env`;
   list the names in `.env.example`.
 - **Destructive actions warn first** and are undoable where possible.

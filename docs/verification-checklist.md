@@ -15,6 +15,16 @@ Superseded: the template is a Google Sheet (see `docs/template.md`) with its own
 2. Open the Network tab while you use the app. *Pass:* requests go only to `sheets.googleapis.com`, `www.googleapis.com` (the `files.copy` call and the account lookup), `accounts.google.com`, `apis.google.com` and your own host.
 3. Application → Local Storage. *Pass:* it holds only `fitracker.sheet`, `fitracker.device` and (after a Sign out) `fitracker.signedOut`, and no token. IndexedDB `fitracker-auth` holds only the token with its expiry time.
 
+With the sign-in server (deployed as in `docs/deploy-your-own.md`, "Stay signed in"):
+
+S1. Tap Reconnect or Sign in and finish at Google. *Pass:* you are back in the app, signed in.
+S2. Close the app, wait 70 minutes, reopen. *Pass:* it syncs with no window, banner or tap.
+S3. Sign in on a second device, then reopen the first. *Pass:* both still sync.
+S4. Sign out on one device. *Pass:* it stays signed out after a reload; the other shows Reconnect at its next sync.
+S5. A new device with no sheet linked: sign in, then Create or Link. *Pass:* one trip to Google, then the sheet is linked.
+S6. Developer tools after sign-in. *Pass:* Local Storage holds no token; IndexedDB holds only the access token; the `__Host-fitracker_rt` cookie is `HttpOnly`; no response shows a refresh token or client secret.
+S7. **iPhone, installed app** (required before the pull request): sign in from the home-screen app. *Pass:* you return inside the app, signed in, and are still signed in after closing it fully and reopening.
+
 ## C. First run and linking
 
 4. Open the app in a fresh browser profile. *Pass:* the first screen offers **Create your sheet from the template**.

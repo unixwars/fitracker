@@ -77,8 +77,29 @@ project first created with the manual upload. Then:
 it from there on every deploy, manual or Git. There is nothing to set in the dashboard. To check
 after a deploy: `curl -sI https://<hostname>/sw.js | grep -i cache-control` should say `no-cache`.
 
-The OAuth *client secret* is never used by this app (sign-in runs in the browser with the client
-ID only). Do not put it in `.env` or in Cloudflare's variables.
+Unless you turn on [Stay signed in](#stay-signed-in-optional), sign-in runs in the browser with the client ID only and
+the OAuth *client secret* is not used: do not put it in `.env` or in Cloudflare's variables.
+
+## Stay signed in (optional)
+
+Out of the box Google's sign-in lasts about an hour. A small sign-in server, four Cloudflare Pages Functions in
+`functions/`, keeps people signed in for months. It handles sign-in only; sheet data still goes straight from the
+browser to Google. It needs Cloudflare Pages and the app served at the root of its host.
+
+1. On the OAuth client, add `https://<hostname>/api/auth/callback` under *Authorized redirect URIs*. Keep the consent
+   screen *In production*: in *Testing* a sign-in dies after 7 days.
+2. Set the three server secrets (never as `VITE_*` values, never in the repo):
+
+   ```bash
+   pnpm dlx wrangler pages secret put GOOGLE_CLIENT_ID --project-name <name>      # same as VITE_GOOGLE_CLIENT_ID
+   pnpm dlx wrangler pages secret put GOOGLE_CLIENT_SECRET --project-name <name>  # from the OAuth client
+   openssl rand -base64 32 | pnpm dlx wrangler pages secret put AUTH_COOKIE_KEY --project-name <name>
+   ```
+
+3. Build with `VITE_AUTH_SERVER=1` and deploy from the repository root, so that `functions/` is included. For a
+   Git-connected project add `VITE_AUTH_SERVER` under *Variables and secrets*.
+
+Preview deployments and `pnpm dev` keep the hourly sign-in (each server address needs its own redirect URI).
 
 ## 4. First run
 
