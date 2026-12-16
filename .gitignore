@@ -37,3 +37,6 @@ out/
 *.xlsx
 *.csv
 *.zip
+
+# Wrangler cache
+.wrangler/

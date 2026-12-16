@@ -8,9 +8,9 @@ In a terminal inside the devbox (Node is there), from this folder:
 
 ```bash
 npx --yes wrangler@4 login --device   # once
-npx --yes wrangler@4 pages deploy public --project-name fitracker-signin-spike --branch main
+npx --yes wrangler@4 pages deploy public --project-name fitracker-signin-spike --branch feat/stay-signed-in
 npx --yes wrangler@4 pages secret put GOOGLE_CLIENT_ID --project-name fitracker-signin-spike   # paste the client ID
-npx --yes wrangler@4 pages deploy public --project-name fitracker-signin-spike --branch main   # picks up the value
+npx --yes wrangler@4 pages deploy public --project-name fitracker-signin-spike --branch feat/stay-signed-in   # picks up the value
 ```
 
 In Google Cloud, on the OAuth client, add `https://fitracker-signin-spike.pages.dev/api/auth/callback` (use the host Wrangler printed) under *Authorized redirect URIs*. It can take a few minutes to apply.
