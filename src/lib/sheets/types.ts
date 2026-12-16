@@ -3,6 +3,8 @@
 export type RenderOption = 'UNFORMATTED_VALUE' | 'FORMULA'
 
 export interface SheetsApi {
+  /** Creates a new spreadsheet from a `spreadsheets.create` body (sent gzipped where the browser can) and returns its id. */
+  createSpreadsheet(body: object): Promise<string>
   /** Values for each requested range, in request order. Trailing empty rows/cells are trimmed. */
   batchGet(spreadsheetId: string, ranges: string[], render?: RenderOption): Promise<unknown[][][]>
   /** Writes values: RAW (default, text is never a formula) or USER_ENTERED (strings starting with "=" become formulas). */

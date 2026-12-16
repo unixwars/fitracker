@@ -11,20 +11,39 @@ function retryAfterMs(header: string | null): number {
   return Number.isNaN(date) ? 2000 : Math.max(0, date - Date.now())
 }
 
-export function createSheetsApi(getToken: () => string | null, fetchImpl: typeof fetch = fetch): SheetsApi {
-  async function request<T>(method: 'GET' | 'POST', url: string, body?: unknown): Promise<T> {
+async function gzip(text: string): Promise<ArrayBuffer> {
+  // Buffered, not streamed: a stream as a request body fails in Safari and Firefox.
+  return new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()
+}
+
+function requester(getToken: () => string | null, fetchImpl: typeof fetch) {
+  return async function request<T>(method: 'GET' | 'POST', url: string, body?: unknown, compress = false): Promise<T> {
     const token = getToken()
     if (!token) throw new AuthExpired()
-    const res = await fetchImpl(url, {
-      method,
-      headers: { Authorization: `Bearer ${token}`, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    })
+    const headers: Record<string, string> = { Authorization: `Bearer ${token}` }
+    let payload: BodyInit | undefined
+    if (body !== undefined) {
+      headers['Content-Type'] = 'application/json'
+      payload = JSON.stringify(body)
+      if (compress && typeof CompressionStream !== 'undefined') {
+        headers['Content-Encoding'] = 'gzip'
+        payload = await gzip(payload)
+      }
+    }
+    const res = await fetchImpl(url, { method, headers, body: payload })
     if (res.status === 401) throw new AuthExpired()
     if (res.status === 429) throw new RateLimited(retryAfterMs(res.headers.get('Retry-After')))
     if (!res.ok) throw new ApiError(res.status, (await res.text()).slice(0, 300))
     return (await res.json()) as T
   }
+}
+
+/** One authorised Sheets request with the app's error mapping; also used by the snapshot tool (scripts/snapshot). */
+export const createSheetsRequest: (getToken: () => string | null, fetchImpl?: typeof fetch) => <T>(method: 'GET' | 'POST', url: string, body?: unknown) => Promise<T> =
+  (getToken, fetchImpl = fetch) => requester(getToken, fetchImpl)
+
+export function createSheetsApi(getToken: () => string | null, fetchImpl: typeof fetch = fetch): SheetsApi {
+  const request = requester(getToken, fetchImpl)
 
   const lookup = (key: string) => ({ developerMetadataLookup: { metadataKey: key, visibility: 'DOCUMENT', locationType: 'SPREADSHEET' } })
   async function metadataValue(id: string, key: string): Promise<string | null> {
@@ -55,6 +74,11 @@ export function createSheetsApi(getToken: () => string | null, fetchImpl: typeof
   }
 
   return {
+    async createSpreadsheet(body) {
+      const r = await request<{ spreadsheetId?: string }>('POST', BASE, body, true)
+      if (!r.spreadsheetId) throw new ApiError(200, 'The create response had no spreadsheet id')
+      return r.spreadsheetId
+    },
     async batchGet(id, ranges, render: RenderOption = 'UNFORMATTED_VALUE') {
       const q = [...ranges.map((r) => `ranges=${encodeURIComponent(r)}`), 'majorDimension=ROWS', `valueRenderOption=${render}`, 'dateTimeRenderOption=SERIAL_NUMBER']
       const r = await request<{ valueRanges?: { values?: unknown[][] }[] }>('GET', `${BASE}/${id}/values:batchGet?${q.join('&')}`)

@@ -70,6 +70,8 @@ export class Book {
 export type FakeSheets = SheetsApi & {
   book(id: string): Book
   calls: { method: string; args: unknown[] }[]
+  /** The bodies given to createSpreadsheet, in order. */
+  created: object[]
   count(method: string): number
   failNext(status: number): void
   afterNextWrite(fn: () => void): void
@@ -89,6 +91,7 @@ export type FakeSheets = SheetsApi & {
 export function createFakeSheets(): FakeSheets {
   const books = new Map<string, Book>()
   const calls: FakeSheets['calls'] = []
+  const created: object[] = []
   let failStatus: number | null = null
   let afterWrite: (() => void) | null = null
   let beforeWrite: (() => void) | null = null
@@ -122,6 +125,11 @@ export function createFakeSheets(): FakeSheets {
   const fake: FakeSheets = {
     book,
     calls,
+    created,
+    async createSpreadsheet(body) {
+      enter('createSpreadsheet', body)
+      return `created-${created.push(body)}`
+    },
     count: (m) => calls.filter((c) => c.method === m).length,
     failNext: (s) => { failStatus = s },
     afterNextWrite: (fn) => { afterWrite = fn },

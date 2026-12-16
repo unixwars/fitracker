@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ApiError, AuthExpired, RateLimited } from '../errors'
 import { createSheetsApi } from './api'
 
@@ -150,5 +150,35 @@ describe('createSheetsApi additions', () => {
     const update = stub([json({ matchedDeveloperMetadata: [{ developerMetadata: { metadataValue: '2' } }] }), json({})])
     await createSheetsApi(() => 'tok', update.fetchImpl).setMetadata('S1', 'k', '3')
     expect(JSON.parse(update.calls[update.calls.length - 1].init!.body as string).requests[0].updateDeveloperMetadata.developerMetadata.metadataValue).toBe('3')
+  })
+})
+
+describe('createSpreadsheet', () => {
+  const book = { properties: { title: 'Fitracker' }, sheets: [{ properties: { title: 'Ledger' } }] }
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  it('posts a gzipped body and returns the new id', async () => {
+    const { calls, fetchImpl } = stub([json({ spreadsheetId: 'NEW' })])
+    expect(await createSheetsApi(() => 'tok', fetchImpl).createSpreadsheet(book)).toBe('NEW')
+    expect(calls[0].url).toBe('https://sheets.googleapis.com/v4/spreadsheets')
+    expect(calls[0].init?.method).toBe('POST')
+    expect(calls[0].init?.headers).toEqual({ Authorization: 'Bearer tok', 'Content-Type': 'application/json', 'Content-Encoding': 'gzip' })
+    const unzipped = new Blob([calls[0].init?.body as ArrayBuffer]).stream().pipeThrough(new DecompressionStream('gzip'))
+    expect(await new Response(unzipped).json()).toEqual(book)
+  })
+  it('sends plain JSON without CompressionStream', async () => {
+    vi.stubGlobal('CompressionStream', undefined)
+    const { calls, fetchImpl } = stub([json({ spreadsheetId: 'NEW' })])
+    await createSheetsApi(() => 'tok', fetchImpl).createSpreadsheet(book)
+    expect(calls[0].init?.headers).not.toHaveProperty('Content-Encoding')
+    expect(JSON.parse(calls[0].init?.body as string)).toEqual(book)
+  })
+  it('maps 401 to AuthExpired', async () => {
+    const { fetchImpl } = stub([new Response('', { status: 401 })])
+    await expect(createSheetsApi(() => 'tok', fetchImpl).createSpreadsheet(book)).rejects.toBeInstanceOf(AuthExpired)
+  })
+  it('fails when the response has no id', async () => {
+    const { fetchImpl } = stub([json({})])
+    await expect(createSheetsApi(() => 'tok', fetchImpl).createSpreadsheet(book)).rejects.toBeInstanceOf(ApiError)
   })
 })
