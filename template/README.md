@@ -18,6 +18,18 @@ Everything here uses synthetic examples only (`Account A (EUR)`, `Cat 1`, ...).
    bound to this sheet and choose Remove. If Remove is not offered, delete all the code in the editor and save.
    The finished template must not keep a script.
 
+## After a template change: regenerate the app's snapshot
+
+The app creates new sheets from `public/template-snapshot.json`, not from the Google Sheet. After any change to
+`build-template.gs`, a unit test fails until the file is regenerated:
+
+1. Rebuild the template (the run steps above; delete the script again).
+2. With the Google values in `.env` (or your secret manager), run `pnpm snapshot` and open <http://localhost:5173>
+   (stop `pnpm dev` first: same port).
+3. Click **Build snapshot**, sign in and pick the template. The tool refuses a template that holds data, creates a
+   test sheet from the snapshot and saves the file only if that works.
+4. Look over the test sheet (charts, no private text on the formula tabs), delete it, and commit the file.
+
 Running `buildTemplate` again is safe: existing tabs are reused, data rows are never cleared, headers,
 formulas, validation and protections are rewritten, and the view tabs are rebuilt keeping their selector values.
 

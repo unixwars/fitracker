@@ -6,6 +6,9 @@ All notable changes are documented here. The format is based on [Keep a Changelo
 
 ## [Unreleased]
 
+### Changed
+- **Create your sheet** makes the sheet directly from a snapshot of the template: no file picker and no template copy. `VITE_TEMPLATE_COPY_URL` is no longer used.
+
 ---
 
 ## [0.4.0] - 2026-12-16

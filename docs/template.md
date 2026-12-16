@@ -5,6 +5,9 @@ your accounts and categories, and start entering rows. Everything below uses pla
 
 Get it: <https://docs.google.com/spreadsheets/d/1ISaC0GTqkYlwsnrUd9IU2wrFjmWYx-jUfcqgaTLp8yY/copy>
 
+The app makes this sheet for you: tap **Create your sheet from the template** on the first screen. To make
+your own copy by hand instead:
+
 ## Start in three steps
 
 1. Open the link above (sign in to Google if asked).

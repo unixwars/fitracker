@@ -6,7 +6,7 @@ for data. Do not add one. The one exception is the optional sign-in server in
 `functions/`, which handles sign-in only and never sees sheet data.
 
 ## Commands
-- `pnpm dev` / `pnpm build` / `pnpm preview`; `pnpm hero` regenerates `public/hero.webp` (README picture and first-run screen) before a release
+- `pnpm dev` / `pnpm build` / `pnpm preview`; `pnpm hero` regenerates `public/hero.webp` (README picture and first-run screen) before a release; `pnpm snapshot` regenerates `public/template-snapshot.json` after a template change (template/README.md)
 - `pnpm exec tsc --noEmit` (or `svelte-check`), `pnpm lint`, `pnpm test`, `pnpm exec playwright test`
 - Before calling work finished: types, lint, unit tests, then Playwright.
 
