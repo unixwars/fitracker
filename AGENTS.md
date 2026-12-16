@@ -54,8 +54,9 @@ for data. Do not add one. The one exception is the optional sign-in server in
 - Commit `pnpm-lock.yaml`. The devcontainer installs and fetches Chromium only if it exists.
 - Specs and plans go in `docs/designs/`; ask before editing them.
 - GitHub access is per project. A bot account is a collaborator on one repo at a time, 
-  with a classic token (`repo` scope only, 30 days) kept in `~/.gh_token`, outside the repo.
-  Load it per command with `export GH_TOKEN=$(cat ~/.gh_token)`. Never print it, commit it or 
+  with a classic token (`repo` scope only, 30 days) kept outside this repo, as `GH_TOKEN` in
+  `_global/dev.env` of the private secrets repo. Load it per command with
+  `with-secrets _global dev -- gh ...` (the `--` is required). Never print it, commit it or 
   paste it in chat. If `gh auth status` fails, ask the user; do not look for other 
   credentials. Push feature branches only, and open PRs against `dev` unless told otherwise.
 
