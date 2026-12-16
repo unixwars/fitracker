@@ -67,6 +67,15 @@ describe('toTemplateSnapshot', () => {
   it('refuses an unknown tab', async () => {
     await expect(run(book(tab('My notes')))).rejects.toThrow('My notes')
   })
+  it('refuses a chart without data series', async () => {
+    const chart = (spec: object) => tab('Balances', [], { charts: [{ spec: { title: 'Net worth', ...spec } }] })
+    const range = { sourceRange: { sources: [{}] } }
+    await expect(run(book(chart({ basicChart: { domains: [{}] } })))).rejects.toThrow('Balances: the chart "Net worth" has no data series')
+    await expect(run(book(chart({ basicChart: { series: [] } })))).rejects.toThrow('no data series')
+    await expect(run(book(chart({ pieChart: { domain: range } })))).rejects.toThrow('no data series')
+    await expect(run(book(chart({ basicChart: { series: [{ series: range }] } })))).resolves.toBeDefined()
+    await expect(run(book(chart({ pieChart: { domain: range, series: range } })))).resolves.toBeDefined()
+  })
   it('refuses a missing or wrong schema version', async () => {
     await expect(run({ ...book(), developerMetadata: [] })).rejects.toThrow('schemaVersion')
     await expect(run({ ...book(), developerMetadata: [{ ...versionTag, metadataValue: '2' }] })).rejects.toThrow('schemaVersion')

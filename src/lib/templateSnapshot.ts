@@ -7,7 +7,8 @@ export const SNAPSHOT_FIELDS = 'properties,developerMetadata,namedRanges,sheets(
 
 type Cell = { userEnteredValue?: { formulaValue?: string; boolValue?: boolean; stringValue?: string; numberValue?: number }; note?: string }
 type GridData = { startRow?: number; startColumn?: number; rowData?: { values?: Cell[] }[]; rowMetadata?: object[]; columnMetadata?: object[] }
-type Sheet = { properties: { title: string }; data?: GridData[]; protectedRanges?: object[]; developerMetadata?: unknown }
+type Chart = { spec?: { title?: string; basicChart?: { series?: { series?: unknown }[] }; pieChart?: { series?: unknown } } }
+type Sheet = { properties: { title: string }; data?: GridData[]; protectedRanges?: object[]; developerMetadata?: unknown; charts?: Chart[] }
 type Metadata = { metadataKey: string; metadataValue?: string; visibility?: string }
 export type SpreadsheetBody = { properties: Record<string, unknown>; sheets: Sheet[]; developerMetadata?: Metadata[]; namedRanges?: unknown[] }
 export type TemplateSnapshot = { scriptSha256: string; spreadsheet: SpreadsheetBody }
@@ -45,6 +46,14 @@ function refuseUserData(sheet: Sheet): void {
   }
 }
 
+// The API reports no series for charts made with Apps Script's chart builder; recreated, they would have nothing to draw.
+function refuseEmptyCharts(sheet: Sheet): void {
+  for (const { spec } of sheet.charts ?? []) {
+    const drawn = spec?.basicChart ? spec.basicChart.series?.length : spec?.pieChart ? spec.pieChart.series : true
+    if (!drawn) throw new Error(`${sheet.properties.title}: the chart "${spec?.title ?? ''}" has no data series: run addCharts on the template`)
+  }
+}
+
 const withoutMetadata = (items?: object[]) => items?.map((item) => ({ ...item, developerMetadata: undefined }))
 
 function clean(sheet: Sheet): Sheet {
@@ -60,6 +69,7 @@ export async function toTemplateSnapshot(read: SpreadsheetBody, script: string):
   const tag = read.developerMetadata?.find((m) => m.metadataKey === META_KEY)
   if (tag?.metadataValue !== String(BOOK_VERSION)) throw new Error(`The template's ${META_KEY} is not ${BOOK_VERSION}`)
   read.sheets.forEach(refuseUserData)
+  read.sheets.forEach(refuseEmptyCharts)
   const { locale, timeZone, autoRecalc, spreadsheetTheme } = read.properties
   const spreadsheet: SpreadsheetBody = {
     properties: { locale, timeZone, autoRecalc, spreadsheetTheme },

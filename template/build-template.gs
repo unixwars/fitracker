@@ -625,45 +625,69 @@ function balancesFlows(sh, top) {
 // ---------------------------------------------------------------------------------------------
 
 function addCharts() {
-  const monthly = clearCharts(TAB.MONTHLY);
-  const expLast = 18 + MAX_EXPENSE_CATEGORIES;
-  insertChart(monthly, Charts.ChartType.COLUMN, ['A18:C' + expLast], 1, 9, { title: 'Budget vs actual by category' });
-  insertChart(monthly, Charts.ChartType.PIE, ['A18:A' + expLast, 'C18:C' + expLast], 21, 9,
-    { title: 'Expense proportions', pieHole: 0.5 });
+  // Built through the Sheets API, not the chart builder: the API does not report the series of builder charts, so the
+  // app's snapshot of this template (scripts/snapshot) would copy them empty.
+  if (typeof Sheets === 'undefined') {
+    throw new Error('Add the Google Sheets API service first: in the editor, Services (+), Google Sheets API, Add.');
+  }
+  const monthly = sheet(TAB.MONTHLY);
+  const annual = sheet(TAB.ANNUAL);
+  const balances = sheet(TAB.BALANCES);
+  const requests = [];
+  [monthly, annual, balances].forEach(function (sh) {
+    sh.getCharts().forEach(function (c) { requests.push({ deleteEmbeddedObject: { objectId: c.getChartId() } }); });
+  });
+  // Rows and columns are 1-based and inclusive, as in A1 notation.
+  const range = function (sh, row1, row2, col1, col2) {
+    return { sourceRange: { sources: [{ sheetId: sh.getSheetId(), startRowIndex: row1 - 1, endRowIndex: row2,
+      startColumnIndex: col1 - 1, endColumnIndex: col2 || col1 }] } };
+  };
+  const add = function (sh, row, col, spec) {
+    const anchorCell = { sheetId: sh.getSheetId(), rowIndex: row - 1, columnIndex: col - 1 };
+    requests.push({ addChart: { chart: { spec: spec, position: { overlayPosition: { anchorCell: anchorCell } } } } });
+  };
+  // series: [{ series, type?, targetAxis? }]; every range starts with its header cell.
+  const basic = function (title, chartType, domain, series, extra) {
+    const valueAxis = chartType === 'BAR' ? 'BOTTOM_AXIS' : 'LEFT_AXIS';
+    const chart = { chartType: chartType, legendPosition: 'RIGHT_LEGEND', headerCount: 1, domains: [{ domain: domain }],
+      series: series.map(function (s) { return Object.assign({ targetAxis: valueAxis }, s); }) };
+    return { title: title, basicChart: Object.assign(chart, extra || {}) };
+  };
+  const pie = function (title, domain, series) {
+    return { title: title, pieChart: { legendPosition: 'RIGHT_LEGEND', domain: domain, series: series, pieHole: 0.5 } };
+  };
+  // A table of one row per name and one column per month: the months are the axis, each row is a series.
+  const byMonth = function (title, chartType, sh, headerRow, rows) {
+    const series = [];
+    for (let r = headerRow + 1; r <= headerRow + rows; r++) series.push({ series: range(sh, r, r, 1, 13) });
+    return basic(title, chartType, range(sh, headerRow, headerRow, 1, 13), series, { stackedType: 'STACKED' });
+  };
 
-  const annual = clearCharts(TAB.ANNUAL);
+  const expLast = 18 + MAX_EXPENSE_CATEGORIES;
+  add(monthly, 1, 9, basic('Budget vs actual by category', 'COLUMN', range(monthly, 18, expLast, 1),
+    [{ series: range(monthly, 18, expLast, 2) }, { series: range(monthly, 18, expLast, 3) }]));
+  add(monthly, 21, 9, pie('Expense proportions', range(monthly, 18, expLast, 1), range(monthly, 18, expLast, 3)));
+
   const expTop = 27;
   const expBottom = expTop + MAX_EXPENSE_CATEGORIES;
-  insertChart(annual, Charts.ChartType.COMBO, ['A12:C24', 'E12:E24'], 1, 16, {
-    title: 'Income vs expenses, savings rate', seriesType: 'bars',
-    series: { 2: { type: 'line', targetAxisIndex: 1 } },
-  });
-  insertChart(annual, Charts.ChartType.COLUMN, ['A' + expTop + ':M' + expBottom], 21, 16,
-    { title: 'Spending by category by month', isStacked: true }, true);
-  insertChart(annual, Charts.ChartType.PIE, ['A' + expTop + ':A' + expBottom, 'N' + expTop + ':N' + expBottom], 41, 16,
-    { title: 'Expense proportions', pieHole: 0.5 });
+  add(annual, 1, 16, basic('Income vs expenses, savings rate', 'COMBO', range(annual, 12, 24, 1), [
+    { series: range(annual, 12, 24, 2), type: 'COLUMN' },
+    { series: range(annual, 12, 24, 3), type: 'COLUMN' },
+    { series: range(annual, 12, 24, 5), type: 'LINE', targetAxis: 'RIGHT_AXIS' },
+  ]));
+  add(annual, 21, 16, byMonth('Spending by category by month', 'COLUMN', annual, expTop, MAX_EXPENSE_CATEGORIES));
+  add(annual, 41, 16, pie('Expense proportions', range(annual, expTop, expBottom, 1), range(annual, expTop, expBottom, 14)));
 
-  const balances = clearCharts(TAB.BALANCES);
   const matrixTop = 6 + MAX_ACCOUNTS + 3;
   const flowsTop = matrixTop + MAX_ACCOUNTS + 3;
-  insertChart(balances, Charts.ChartType.AREA, ['A' + matrixTop + ':M' + (matrixTop + MAX_ACCOUNTS)], 1, 15,
-    { title: 'Net worth by account (base)', isStacked: true }, true);
-  insertChart(balances, Charts.ChartType.BAR, ['A' + flowsTop + ':C' + (flowsTop + MAX_ACCOUNTS)], 21, 15,
-    { title: 'Inflows and outflows by account (year in B3)' });
-}
+  const flowsBottom = flowsTop + MAX_ACCOUNTS;
+  add(balances, 1, 15, byMonth('Net worth by account (base)', 'AREA', balances, matrixTop, MAX_ACCOUNTS));
+  add(balances, 21, 15, basic('Inflows and outflows by account (year in B3)', 'BAR', range(balances, flowsTop, flowsBottom, 1),
+    [{ series: range(balances, flowsTop, flowsBottom, 2) }, { series: range(balances, flowsTop, flowsBottom, 3) }]));
 
-function clearCharts(name) {
-  const sh = sheet(name);
-  sh.getCharts().forEach(function (c) { sh.removeChart(c); });
-  return sh;
-}
-
-function insertChart(sh, type, ranges, row, col, options, transpose) {
-  let b = sh.newChart().setChartType(type).setNumHeaders(1).setPosition(row, col, 0, 0);
-  ranges.forEach(function (a1) { b = b.addRange(sh.getRange(a1)); });
-  if (transpose) b = b.setTransposeRowsAndColumns(true);
-  Object.keys(options).forEach(function (k) { b = b.setOption(k, options[k]); });
-  sh.insertChart(b.build());
+  // One request: if it fails, the old charts stay.
+  SpreadsheetApp.flush();
+  Sheets.Spreadsheets.batchUpdate({ requests: requests }, SpreadsheetApp.getActive().getId());
 }
 
 // ---------------------------------------------------------------------------------------------

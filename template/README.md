@@ -33,8 +33,10 @@ The app creates new sheets from `public/template-snapshot.json`, not from the Go
 Running `buildTemplate` again is safe: existing tabs are reused, data rows are never cleared, headers,
 formulas, validation and protections are rewritten, and the view tabs are rebuilt keeping their selector values.
 
-`addCharts` is a separate function, run later after the data gate (spec 8, gate 4): paste the script again,
-run `addCharts`, then delete the script again. `addCharts` first removes ALL charts on `Monthly Summary`,
+`addCharts` is a separate function, run later after the data gate (spec 8, gate 4): paste the script again, add
+the **Google Sheets API** service (in the editor: Services (+), Google Sheets API, Add), run `addCharts`, then
+delete the script again. If the run is refused for missing permission, delete the `@OnlyCurrentDoc` line at the
+top of the pasted script and run it again. `addCharts` first removes ALL charts on `Monthly Summary`,
 `Annual Summary` and `Balances`, including charts you made yourself, then adds the template charts.
 
 Speed: spikes S3/S4 must time THIS template (not only the spike formulas) on a ledger of about 10,000 rows:
