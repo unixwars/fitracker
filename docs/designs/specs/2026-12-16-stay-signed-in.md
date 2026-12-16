@@ -1,6 +1,6 @@
 # Stay signed in (optional sign-in server)
 
-Status: draft, awaiting approval.
+Status: approved 2026-12-16; revised the same day after the plan review.
 
 ## Why
 Google's browser-only sign-in gives an access token that lasts about an hour and can only be renewed from a tap, with a Google window. Opening the app and adding an entry should not involve Google.
@@ -33,12 +33,12 @@ Cloudflare Pages Functions under `/api/auth/`. Each is a thin file in `functions
 | `GET start` | Sets a short-lived `state` cookie (`SameSite=Lax`) and redirects to Google: `response_type=code`, `drive.file`, `access_type=offline`, `prompt=consent select_account`. |
 | `GET callback` | Checks `state`, exchanges the code with the client secret, checks that `drive.file` was granted and a refresh token came back, sets the session cookie, redirects to the app. Any failure redirects to the app with a failure flag and sets no session. |
 | `POST token` | Decrypts the cookie, asks Google for an access token, returns it with its lifetime, and renews the cookie's age. |
-| `POST signout` | Revokes the refresh token at Google and clears the cookie. Safe to repeat. |
+| `POST signout` | Revokes the refresh token at Google and clears the cookie. Safe to repeat. With `?revoke=0` it only clears the cookie. |
 
 - Session cookie: the refresh token encrypted with AES-GCM (WebCrypto), `HttpOnly; Secure; SameSite=Strict; Path=/`, `__Host-` prefix, max age 400 days.
 - `POST` routes require the header `X-Requested-With` and a matching `Origin`.
 - All responses are `Cache-Control: no-store`. Tokens and codes are never logged.
-- `token` answers 401 and clears the cookie when there is no readable cookie or Google says `invalid_grant`. A Google or network failure answers 503 and keeps the cookie.
+- `token` answers 401 and clears the cookie when there is no readable cookie or Google says `invalid_grant`. A Google or network failure answers 503 and keeps the cookie. A server set up wrongly (missing or rejected secret) answers 500 and keeps the cookie.
 - Secrets, set in Cloudflare: `GOOGLE_CLIENT_SECRET`, `AUTH_COOKIE_KEY`. The client ID is also needed at run time. Names are listed in `.env.example`.
 
 ### App
@@ -46,9 +46,11 @@ Cloudflare Pages Functions under `/api/auth/`. Each is a thin file in `functions
 - With the flag:
   - A token is fetched without a tap: at launch, on return to the app, before a sync that has none, and shortly before expiry.
   - The first-tap silent sign-in is not used, and Google's sign-in script is not loaded for sign-in.
-  - A 401 shows the Reconnect banner (only when a sheet is linked). A 503 or no connection shows no banner; entries stay queued and the app retries.
-  - Sign in and Reconnect navigate to `start`. From the first-run screen, the person taps "Create" or "Link" again after returning.
-  - Sign out is remembered as today. If it happens offline, `signout` is called again at the next launch that has a connection.
+  - A 401 shows the Reconnect banner (only when a sheet is linked). A 503 or no connection shows no banner; entries stay queued and the app retries with growing pauses. If it keeps failing, or the server is set up wrongly, the app says it can't reach sign-in.
+  - A Google 401 while a token is still held (for example after Sign out on another device) renews it, or shows Reconnect.
+  - Sign in and Reconnect navigate to `start`, after checking it answers; without a connection they say so and stay on the app. From the first-run screen, the person taps "Create" or "Link" again after returning.
+  - Sign out is remembered as today. If it happens offline, `signout` is called again at the next launch that has a connection. It waits for a renewal in flight, so a late reply cannot restore the cookie.
+  - Dropping a token of the wrong Google account uses `?revoke=0`, so that account stays signed in elsewhere.
 - The access token is still kept in IndexedDB with its expiry, under the current rule.
 - The service worker must not answer `/api/` navigations with `index.html` (`navigateFallbackDenylist`).
 
@@ -60,7 +62,7 @@ Cloudflare Pages Functions under `/api/auth/`. Each is a thin file in `functions
 
 ## Tradeoffs accepted
 - A stolen session cookie gives long-lived access to the files the app can open, not just one hour.
-- Sign out revokes Google's grant, which very likely signs out that person's other devices too. Google does not state this.
+- Sign out revokes Google's grant, which signs out that person's other devices too.
 - Changing `AUTH_COOKIE_KEY` signs everyone out.
 - Two sign-in paths to maintain, so that deployments without the server keep working.
 - Preview deployments and `pnpm dev` use the old sign-in (each server origin needs its own registered redirect URI).
@@ -71,7 +73,7 @@ Cloudflare Pages Functions under `/api/auth/`. Each is a thin file in `functions
 - By hand, on a deployed copy: sign in; come back after more than an hour; second device; sign out; **iPhone home-screen app**.
 
 ## Risk to check first
-The redirect inside an installed iPhone app must return to the app with the cookie usable there. This is untested. The plan starts with a throwaway deploy that proves it; if it fails, B2 is reconsidered before anything else is built.
+The redirect inside an installed iPhone app must return to the app with the cookie usable there. This is untested, including the short-lived `state` cookie that must survive the trip. The plan starts with a throwaway deploy that proves both on a borrowed iPhone; if it fails, B2 is reconsidered before anything else is built.
 
 ## Left to the builder
 Module names, cookie encoding, retry timing, message wording, and whether `wrangler` needs `esbuild` approved to bundle Functions.

@@ -1,0 +1,30 @@
+# Spike: sign-in redirect in an installed iPhone app
+
+Throwaway. Question: after the trip to Google, do both cookies work inside a home-screen app? No secret and no token are involved.
+
+## Run it
+
+From this folder:
+
+```bash
+pnpm dlx wrangler login   # once
+pnpm dlx wrangler pages deploy public --project-name fitracker-signin-spike --branch main
+pnpm dlx wrangler pages secret put GOOGLE_CLIENT_ID --project-name fitracker-signin-spike   # paste the client ID
+pnpm dlx wrangler pages deploy public --project-name fitracker-signin-spike --branch main   # picks up the value
+```
+
+In Google Cloud, on the OAuth client, add `https://fitracker-signin-spike.pages.dev/api/auth/callback` (use the host Wrangler printed) under *Authorized redirect URIs*. It can take a few minutes to apply.
+
+## On the iPhone
+
+1. Open the site in Safari, then Share, Add to Home Screen.
+2. Open it from the icon and tap **Sign in**. Any Google account will do.
+3. **Pass:** you land back inside the installed app (no Safari toolbar) showing `installed app: yes`, `state: match` and `cookie: true`.
+4. Close the app fully and reopen it. **Pass:** still `cookie: true`.
+5. Afterwards delete the icon, and sign that Google account out on a borrowed phone.
+
+Then delete the Pages project and the redirect URI.
+
+## Result
+
+Not run yet.

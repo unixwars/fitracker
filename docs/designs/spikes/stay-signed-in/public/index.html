@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <title>Sign-in spike</title>
+</head>
+<body style="font: 20px system-ui; padding: 2rem">
+  <p><a href="/api/auth/start">Sign in</a></p>
+  <p id="installed"></p>
+  <p id="state"></p>
+  <p id="cookie">cookie: checking</p>
+  <script>
+    const show = (id, text) => { document.getElementById(id).textContent = text }
+    const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches
+    show('installed', 'installed app: ' + (standalone ? 'yes' : 'no'))
+    show('state', 'state: ' + (new URLSearchParams(location.search).get('state') ?? 'not signed in yet'))
+    fetch('/api/auth/check', { method: 'POST' })
+      .then((r) => r.json())
+      .then((r) => show('cookie', 'cookie: ' + r.cookie))
+      .catch((e) => show('cookie', 'cookie: check failed (' + e.message + ')'))
+  </script>
+</body>
+</html>

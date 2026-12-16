@@ -58,7 +58,7 @@ Stop here until the user reports the result. No later task starts before a pass.
   1. From the spike folder: `pnpm dlx wrangler pages deploy public --project-name fitracker-signin-spike --branch main`
   2. `pnpm dlx wrangler pages secret put GOOGLE_CLIENT_ID --project-name fitracker-signin-spike`, then deploy again.
   3. Add `https://fitracker-signin-spike.pages.dev/api/auth/callback` (or the host Wrangler prints) under *Authorized redirect URIs*.
-  4. On the iPhone: open the site in Safari, Add to Home Screen, open it from the icon, tap Sign in.
+  4. On a borrowed iPhone (sign in with any Google account; no token is requested; delete the home-screen icon and that browser sign-in afterwards): open the site in Safari, Add to Home Screen, open it from the icon, tap Sign in.
   5. **Pass:** you land back inside the installed app (no Safari toolbar), it says state: match and cookie: true, and cookie is still true after closing the app fully and reopening.
 - [ ] **Step 4: Record the result** in the README and commit. On failure, stop and return to the spec (approach B2).
 
