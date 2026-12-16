@@ -1,21 +1,9 @@
-// Runs addCharts() of the template script with stand-ins for the two Google objects it uses, to get its chart
-// definitions. They cannot be read back from the template: the Sheets API leaves out every series whose cells are blank.
-export type ChartTab = { properties: { title: string; sheetId?: number }; charts?: { chartId?: number }[] }
-type Anchor = { overlayPosition: { anchorCell: { sheetId: number } } }
-export type ChartRequest = { addChart?: { chart: { spec: object; position: Anchor } }; deleteEmbeddedObject?: { objectId?: number } }
+// The chart definitions of the template script. They cannot be read back from the template: the Sheets API leaves out
+// every series whose cells are blank.
+export type TemplateChart = { spec: object; position: { overlayPosition: { anchorCell: { sheetId: number } } } }
+type Tab = { properties: { title: string; sheetId?: number } }
 
-// Returns the requests of each batchUpdate the script sends.
-export function runAddCharts(script: string, tabs: ChartTab[], sheetsService = true): ChartRequest[][] {
-  const sent: ChartRequest[][] = []
-  const sheet = (name: string) => {
-    const tab = tabs.find((t) => t.properties.title === name)
-    return tab && {
-      getSheetId: () => tab.properties.sheetId ?? 0,
-      getCharts: () => (tab.charts ?? []).map((c) => ({ getChartId: () => c.chartId })),
-    }
-  }
-  const spreadsheetApp = { getActive: () => ({ getSheetByName: sheet, getId: () => '' }), flush: () => undefined }
-  const sheets = sheetsService ? { Spreadsheets: { batchUpdate: (body: { requests: ChartRequest[] }) => void sent.push(body.requests) } } : undefined
-  new Function('SpreadsheetApp', 'Sheets', `${script}\n;addCharts()`)(spreadsheetApp, sheets)
-  return sent
+export function scriptCharts(script: string, tabs: Tab[]): TemplateChart[] {
+  const sheetIds = Object.fromEntries(tabs.map((t) => [t.properties.title, t.properties.sheetId ?? 0]))
+  return new Function('sheetIds', `${script}\n;return chartRequests(sheetIds)`)(sheetIds) as TemplateChart[]
 }

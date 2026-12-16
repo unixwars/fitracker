@@ -47,7 +47,8 @@ export const CATEGORIES = {
   ranges: { rows: 'Categories!A2:C', header: 'Categories!A1:C1' },
 } as const
 
-export const SETTINGS = { tab: 'Settings' } as const
+/** `rows`: how many rows the template fills; `defaultBase`: the base currency it starts with. */
+export const SETTINGS = { tab: 'Settings', rows: 3, defaultBase: 'EUR' } as const
 export const BUDGETS = { tab: 'Budgets' } as const
 
 export const REFERENCE = {

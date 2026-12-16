@@ -633,20 +633,21 @@ export class AppState {
     this.message = ''
     this.pickerHelp = false
     if (this.blockedByPending()) return
-    let mine = false // only the call that set `creating` clears it
     try {
       if (!(await this.ensureSignedIn())) return
       // Set after signing in: a sign-in that leaves the page never comes back to clear it.
       if (this.creating) return
-      this.creating = mine = true
-      this.setUserSignedOut(false)
-      this.signedIn = true
-      void this.refreshAccount()
-      await this.linkId(await this.env.createSheet())
+      this.creating = true
+      try {
+        this.setUserSignedOut(false)
+        this.signedIn = true
+        void this.refreshAccount()
+        await this.linkId(await this.env.createSheet())
+      } finally {
+        this.creating = false
+      }
     } catch {
       this.message = messages.createFailed
-    } finally {
-      if (mine) this.creating = false
     }
   }
 

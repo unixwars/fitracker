@@ -4,7 +4,7 @@ import { BOOK_VERSION, LEDGER, META_KEY, SNAPSHOTS } from './schema'
 import { sha256Hex, toTemplateSnapshot, type SpreadsheetBody, type TemplateSnapshot } from './templateSnapshot'
 import committed from '../../public/template-snapshot.json?raw'
 
-const versionTag = { metadataId: 7, metadataKey: 'fitracker.schemaVersion', metadataValue: '3', visibility: 'DOCUMENT', location: { locationType: 'SPREADSHEET', spreadsheet: true } }
+const versionTag = { metadataId: 7, metadataKey: META_KEY, metadataValue: String(BOOK_VERSION), visibility: 'DOCUMENT', location: { locationType: 'SPREADSHEET', spreadsheet: true } }
 type Cell = Record<string, unknown>
 const tab = (title: string, rows: Cell[][] = [], extra: Record<string, unknown> = {}) =>
   ({ properties: { title }, data: [{ rowData: rows.map((values) => ({ values })) }], ...extra })
@@ -16,7 +16,7 @@ const book = (...sheets: ReturnType<typeof tab>[]): SpreadsheetBody => ({
   developerMetadata: [versionTag],
   sheets,
 })
-const noCharts = 'function addCharts() {}'
+const noCharts = 'function chartRequests() { return [] }'
 const run = (read: SpreadsheetBody, script = noCharts) => toTemplateSnapshot(read, script)
 
 describe('toTemplateSnapshot', () => {
@@ -73,7 +73,7 @@ describe('toTemplateSnapshot', () => {
   })
   it('takes the charts from the script, not from what the API read', async () => {
     const onBalances = { spec: { title: 'Net worth' }, position: { overlayPosition: { anchorCell: { sheetId: 5 } } } }
-    const script = `function addCharts() { Sheets.Spreadsheets.batchUpdate({ requests: [{ deleteEmbeddedObject: { objectId: 1 } }, { addChart: { chart: ${JSON.stringify(onBalances)} } }] }) }`
+    const script = `function chartRequests() { return [${JSON.stringify(onBalances)}] }`
     const read = [{ spec: { title: 'as read, without its series' } }]
     const out = await run(book(tab('Ledger', [], { charts: read }), tab('Balances', [], { properties: { title: 'Balances', sheetId: 5 }, charts: read })), script)
     expect(out.spreadsheet.sheets.map((s) => s.charts)).toEqual([undefined, [onBalances]])

@@ -1,27 +1,34 @@
 import { describe, expect, it } from 'vitest'
 import gs from '../../template/build-template.gs?raw'
-import { runAddCharts } from './templateCharts'
+import { numToCol } from './sheets/a1'
+import { scriptCharts } from './templateCharts'
 
 type Range = { sheetId: number; startRowIndex: number; endRowIndex: number; startColumnIndex: number; endColumnIndex: number }
 type Source = { sourceRange: { sources: Range[] } }
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 const TABS = ['Monthly Summary', 'Annual Summary', 'Balances']
-const tabs = TABS.map((title, i) => ({ properties: { title, sheetId: i + 1 }, charts: title === 'Balances' ? [{ chartId: 99 }] : [] }))
-const addCharts = (sheetsService: boolean) => runAddCharts(gs, tabs, sheetsService)
+const tabs = TABS.map((title, i) => ({ properties: { title, sheetId: i + 1 } }))
+
+// Runs addCharts() with stand-ins for the two Google objects it uses; Balances already holds chart 99.
+function addCharts(sheetsService: boolean) {
+  const sent: { addChart?: unknown; deleteEmbeddedObject?: unknown }[][] = []
+  const sheet = (name: string) => ({ getSheetId: () => TABS.indexOf(name) + 1, getCharts: () => (name === 'Balances' ? [{ getChartId: () => 99 }] : []) })
+  const spreadsheetApp = { getActive: () => ({ getSheetByName: sheet, getId: () => 'ID' }), flush: () => undefined }
+  const sheets = sheetsService ? { Spreadsheets: { batchUpdate: (body: { requests: (typeof sent)[number] }) => void sent.push(body.requests) } } : undefined
+  new Function('SpreadsheetApp', 'Sheets', `${gs}\n;addCharts()`)(spreadsheetApp, sheets)
+  return sent
+}
 
 // 'Balances!B50:M50' from a grid range.
 const a1 = (s: Source) => {
   const r = s.sourceRange.sources[0]
-  const col = (i: number) => String.fromCharCode(65 + i)
-  return `${TABS[r.sheetId - 1]}!${col(r.startColumnIndex)}${r.startRowIndex + 1}:${col(r.endColumnIndex - 1)}${r.endRowIndex}`
+  return `${TABS[r.sheetId - 1]}!${numToCol(r.startColumnIndex + 1)}${r.startRowIndex + 1}:${numToCol(r.endColumnIndex)}${r.endRowIndex}`
 }
 
 function charts() {
   const out: Record<string, { domain: string; series: string[]; type: string; at: string }> = {}
-  for (const { addChart } of addCharts(true)[0] as any[]) {
-    if (!addChart) continue
-    const { spec, position } = addChart.chart
+  for (const { spec, position } of scriptCharts(gs, tabs) as any[]) {
     const { anchorCell: c } = position.overlayPosition
     const at = `${TABS[c.sheetId - 1]} ${c.rowIndex},${c.columnIndex}`
     const basic = spec.basicChart
@@ -39,7 +46,7 @@ describe('template addCharts', () => {
     const sent = addCharts(true)
     expect(sent).toHaveLength(1)
     expect(sent[0].filter((r) => r.deleteEmbeddedObject)).toEqual([{ deleteEmbeddedObject: { objectId: 99 } }])
-    expect(sent[0].filter((r) => r.addChart)).toHaveLength(7)
+    expect(sent[0].flatMap((r) => (r.addChart ? [r.addChart] : []))).toEqual(scriptCharts(gs, tabs).map((chart) => ({ chart })))
   })
   it('lists every series of every chart', () => {
     const c = charts()
