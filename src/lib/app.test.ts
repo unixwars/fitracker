@@ -218,6 +218,23 @@ describe('createFromTemplate', () => {
     expect(made).toBe(1)
     expect(app.sheetId).toBe('NEW')
   })
+  it('a second tap before sign-in finishes does not free the buttons for a third', async () => {
+    let made = 0
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    const { app, fake } = setup({ linked: false, create: async () => { made++; await gate; return 'NEW' } })
+    seedLedger(fake, 'NEW', { today })
+    await app.init()
+    const first = app.createFromTemplate()
+    const second = app.createFromTemplate() // sent before the first one has signed in
+    await second
+    expect(app.creating).toBe(true)
+    const third = app.createFromTemplate()
+    release()
+    await Promise.all([first, third])
+    expect(made).toBe(1)
+    expect(app.creating).toBe(false)
+  })
   it('a new sheet that is not a ledger is not linked', async () => {
     const { app, fake } = setup({ linked: false, create: async () => 'LEGACY' })
     seedLegacy(fake, 'LEGACY')
