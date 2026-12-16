@@ -73,7 +73,7 @@ Cloudflare Pages Functions under `/api/auth/`. Each is a thin file in `functions
 - By hand, on a deployed copy: sign in; come back after more than an hour; second device; sign out; **iPhone home-screen app**.
 
 ## Risk to check first
-The redirect inside an installed iPhone app must return to the app with the cookie usable there. This is untested, including the short-lived `state` cookie that must survive the trip. The plan starts with a throwaway deploy that proves both on a borrowed iPhone; if it fails, B2 is reconsidered before anything else is built.
+The redirect inside an installed iPhone app must return to the app with the cookie usable there. This is untested, including the short-lived `state` cookie that must survive the trip. A throwaway deploy proves both on a borrowed iPhone before the pull request (the app is built first, because the phone is only available at a weekend); if it fails, B2 is reconsidered.
 
 ## Left to the builder
 Module names, cookie encoding, retry timing, message wording, and whether `wrangler` needs `esbuild` approved to bundle Functions.

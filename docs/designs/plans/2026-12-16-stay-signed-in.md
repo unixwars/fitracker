@@ -47,7 +47,7 @@
 
 ### Task 1: Prove the iPhone redirect (throwaway, needs the user)
 
-Stop here until the user reports the result. No later task starts before a pass.
+Ruled by the user on 2026-12-16: the iPhone test can only happen at a weekend, so Tasks 2-5 are built first. The iPhone pass is required before the pull request.
 
 **Files:**
 - Create: `docs/designs/spikes/stay-signed-in/{public/index.html,public/manifest.webmanifest,functions/api/auth/start.ts,functions/api/auth/callback.ts,functions/api/auth/check.ts,README.md}`

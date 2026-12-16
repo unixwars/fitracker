@@ -27,4 +27,5 @@ Then delete the Pages project and the redirect URI, and run `npx --yes wrangler@
 
 ## Result
 
-Not run yet.
+- 2026-12-16, Chrome on desktop (not an installed app): `state: match`, `cookie: true`.
+- iPhone installed app: not run. Due before the pull request (decided 2026-12-16: build first).
