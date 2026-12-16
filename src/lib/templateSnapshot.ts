@@ -2,13 +2,13 @@
 // Built by scripts/snapshot from a spreadsheets.get of the template. It is committed to a public repo, so it refuses user data.
 import { ACCOUNTS, BOOK_VERSION, BUDGETS, CATEGORIES, LEDGER, META_KEY, RATES, REFERENCE, SETTINGS, SNAPSHOTS, VIEW_TABS } from './schema'
 import { numToCol } from './sheets/a1'
+import { runAddCharts } from './templateCharts'
 
-export const SNAPSHOT_FIELDS = 'properties,developerMetadata,namedRanges,sheets(properties,merges,conditionalFormats,protectedRanges,charts,basicFilter,bandedRanges,developerMetadata,data(startRow,startColumn,rowData(values(userEnteredValue,userEnteredFormat,dataValidation,note,textFormatRuns)),rowMetadata,columnMetadata))'
+export const SNAPSHOT_FIELDS = 'properties,developerMetadata,namedRanges,sheets(properties,merges,conditionalFormats,protectedRanges,basicFilter,bandedRanges,developerMetadata,data(startRow,startColumn,rowData(values(userEnteredValue,userEnteredFormat,dataValidation,note,textFormatRuns)),rowMetadata,columnMetadata))'
 
 type Cell = { userEnteredValue?: { formulaValue?: string; boolValue?: boolean; stringValue?: string; numberValue?: number }; note?: string }
 type GridData = { startRow?: number; startColumn?: number; rowData?: { values?: Cell[] }[]; rowMetadata?: object[]; columnMetadata?: object[] }
-export type Chart = { chartId?: number; spec?: { title?: string; basicChart?: { series?: { series?: unknown }[] }; pieChart?: { series?: unknown } } }
-type Sheet = { properties: { title: string }; data?: GridData[]; protectedRanges?: object[]; developerMetadata?: unknown; charts?: Chart[] }
+type Sheet = { properties: { title: string; sheetId?: number }; data?: GridData[]; protectedRanges?: object[]; developerMetadata?: unknown; charts?: object[] }
 type Metadata = { metadataKey: string; metadataValue?: string; visibility?: string }
 export type SpreadsheetBody = { properties: Record<string, unknown>; sheets: Sheet[]; developerMetadata?: Metadata[]; namedRanges?: unknown[] }
 export type TemplateSnapshot = { scriptSha256: string; spreadsheet: SpreadsheetBody }
@@ -46,14 +46,6 @@ function refuseUserData(sheet: Sheet): void {
   }
 }
 
-// The API reports no series for charts made with Apps Script's chart builder; recreated, they would have nothing to draw.
-function refuseEmptyCharts(sheet: Sheet): void {
-  for (const { spec } of sheet.charts ?? []) {
-    const drawn = spec?.basicChart ? spec.basicChart.series?.length : spec?.pieChart ? spec.pieChart.series : true
-    if (!drawn) throw new Error(`${sheet.properties.title}: the chart "${spec?.title ?? ''}" has no data series: run addCharts on the template`)
-  }
-}
-
 const withoutMetadata = (items?: object[]) => items?.map((item) => ({ ...item, developerMetadata: undefined }))
 
 function clean(sheet: Sheet): Sheet {
@@ -69,13 +61,16 @@ export async function toTemplateSnapshot(read: SpreadsheetBody, script: string):
   const tag = read.developerMetadata?.find((m) => m.metadataKey === META_KEY)
   if (tag?.metadataValue !== String(BOOK_VERSION)) throw new Error(`The template's ${META_KEY} is not ${BOOK_VERSION}`)
   read.sheets.forEach(refuseUserData)
-  read.sheets.forEach(refuseEmptyCharts)
+  const charts = runAddCharts(script, read.sheets).flat().flatMap((r) => (r.addChart ? [r.addChart.chart] : []))
   const { locale, timeZone, autoRecalc, spreadsheetTheme } = read.properties
   const spreadsheet: SpreadsheetBody = {
     properties: { locale, timeZone, autoRecalc, spreadsheetTheme },
     namedRanges: read.namedRanges,
     developerMetadata: [{ metadataKey: tag.metadataKey, metadataValue: tag.metadataValue, visibility: tag.visibility, location: { spreadsheet: true } } as Metadata],
-    sheets: read.sheets.map(clean),
+    sheets: read.sheets.map((sheet) => {
+      const own = charts.filter((c) => c.position.overlayPosition.anchorCell.sheetId === sheet.properties.sheetId)
+      return { ...clean(sheet), charts: own.length ? own : undefined }
+    }),
   }
   // The round trip removes the keys set to undefined above.
   return JSON.parse(JSON.stringify({ scriptSha256: await sha256Hex(script), spreadsheet })) as TemplateSnapshot

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import gs from '../../template/build-template.gs?raw'
 import { sha256Hex, toTemplateSnapshot, type SpreadsheetBody } from './templateSnapshot'
 
 const versionTag = { metadataId: 7, metadataKey: 'fitracker.schemaVersion', metadataValue: '3', visibility: 'DOCUMENT', location: { locationType: 'SPREADSHEET', spreadsheet: true } }
@@ -13,7 +14,8 @@ const book = (...sheets: ReturnType<typeof tab>[]): SpreadsheetBody => ({
   developerMetadata: [versionTag],
   sheets,
 })
-const run = (read: SpreadsheetBody) => toTemplateSnapshot(read, 'abc')
+const noCharts = 'function addCharts() {}'
+const run = (read: SpreadsheetBody, script = noCharts) => toTemplateSnapshot(read, script)
 
 describe('toTemplateSnapshot', () => {
   it('keeps only the settable spreadsheet properties and passes cells through', async () => {
@@ -24,7 +26,7 @@ describe('toTemplateSnapshot', () => {
   })
   it('hashes the script', async () => {
     expect(await sha256Hex('abc')).toBe('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')
-    expect((await run(book(tab('Ledger')))).scriptSha256).toBe(await sha256Hex('abc'))
+    expect((await run(book(tab('Ledger')))).scriptSha256).toBe(await sha256Hex(noCharts))
   })
   it('drops editor addresses', async () => {
     const protectedRanges = [{ protectedRangeId: 1, warningOnly: true, requestingUserCanEdit: true, editors: { users: ['someone@example.test'] } }]
@@ -67,14 +69,17 @@ describe('toTemplateSnapshot', () => {
   it('refuses an unknown tab', async () => {
     await expect(run(book(tab('My notes')))).rejects.toThrow('My notes')
   })
-  it('refuses a chart without data series', async () => {
-    const chart = (spec: object) => tab('Balances', [], { charts: [{ spec: { title: 'Net worth', ...spec } }] })
-    const range = { sourceRange: { sources: [{}] } }
-    await expect(run(book(chart({ basicChart: { domains: [{}] } })))).rejects.toThrow('Balances: the chart "Net worth" has no data series')
-    await expect(run(book(chart({ basicChart: { series: [] } })))).rejects.toThrow('no data series')
-    await expect(run(book(chart({ pieChart: { domain: range } })))).rejects.toThrow('no data series')
-    await expect(run(book(chart({ basicChart: { series: [{ series: range }] } })))).resolves.toBeDefined()
-    await expect(run(book(chart({ pieChart: { domain: range, series: range } })))).resolves.toBeDefined()
+  it('takes the charts from the script, not from what the API read', async () => {
+    const onBalances = { spec: { title: 'Net worth' }, position: { overlayPosition: { anchorCell: { sheetId: 5 } } } }
+    const script = `function addCharts() { Sheets.Spreadsheets.batchUpdate({ requests: [{ deleteEmbeddedObject: { objectId: 1 } }, { addChart: { chart: ${JSON.stringify(onBalances)} } }] }) }`
+    const read = [{ spec: { title: 'as read, without its series' } }]
+    const out = await run(book(tab('Ledger', [], { charts: read }), tab('Balances', [], { properties: { title: 'Balances', sheetId: 5 }, charts: read })), script)
+    expect(out.spreadsheet.sheets.map((s) => s.charts)).toEqual([undefined, [onBalances]])
+  })
+  it('puts the seven charts of the real script on their tabs', async () => {
+    const summary = (title: string, sheetId: number) => tab(title, [], { properties: { title, sheetId } })
+    const out = await run(book(summary('Monthly Summary', 11), summary('Annual Summary', 12), summary('Balances', 13)), gs)
+    expect(out.spreadsheet.sheets.map((s) => s.charts?.length)).toEqual([2, 3, 2])
   })
   it('refuses a missing or wrong schema version', async () => {
     await expect(run({ ...book(), developerMetadata: [] })).rejects.toThrow('schemaVersion')

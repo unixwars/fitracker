@@ -25,8 +25,11 @@ Google's file picker (which also fails when third-party cookies are blocked). A 
 ## Design
 
 - A developer tool reads the template (`spreadsheets.get`: sheet properties, cells, formats, validation, merges,
-  protected ranges, charts, row and column sizes, named ranges, developer metadata) and writes the snapshot file.
+  protected ranges, row and column sizes, named ranges, developer metadata) and writes the snapshot file.
   Editor lists and server-only fields are dropped. It needs a Google sign-in and one pick of the template.
+- Charts are not read from the template: the tool runs the script's `addCharts` against stand-ins and takes the
+  chart definitions from its request. The Sheets API leaves out every series whose cells are blank, which on an
+  empty template is most of them. A chart changed by hand in the template does not carry over.
 - The snapshot is committed to the repository, fetched only when someone taps **Create**, and left out of the service
   worker's precache. Creating needs a connection, as before.
 - **Create** calls `spreadsheets.create` with the snapshot and the title `Fitracker`, then links the new sheet through
@@ -51,6 +54,9 @@ A sheet created from the raw snapshot had the same cells, formats, validation, p
 tag as the template, no formula errors when empty, and converted test amounts correctly (10 and 11.7). The only
 differences were the order of two unprotected cells on `Monthly Summary` and a default empty axis on two charts.
 Some charts show nothing until there is data, as with a copy.
+
+The "same charts" result was wrong: both reads lacked the blank series, so comparing them could not show it. Found
+on the first snapshot; see **Charts** under Design.
 
 ## Testing
 

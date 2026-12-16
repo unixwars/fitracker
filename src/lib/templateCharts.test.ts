@@ -1,22 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import gs from '../../template/build-template.gs?raw'
+import { runAddCharts } from './templateCharts'
 
 type Range = { sheetId: number; startRowIndex: number; endRowIndex: number; startColumnIndex: number; endColumnIndex: number }
 type Source = { sourceRange: { sources: Range[] } }
 /* eslint-disable @typescript-eslint/no-explicit-any */
-type Request = { addChart?: { chart: any }; deleteEmbeddedObject?: { objectId: number } }
 
 const TABS = ['Monthly Summary', 'Annual Summary', 'Balances']
-
-// Runs addCharts() of the template script with stand-ins for the two Google objects it uses.
-function addCharts(sheetsService: boolean) {
-  const sent: Request[][] = []
-  const sheet = (name: string) => ({ getSheetId: () => TABS.indexOf(name) + 1, getCharts: () => (name === 'Balances' ? [{ getChartId: () => 99 }] : []) })
-  const spreadsheetApp = { getActive: () => ({ getSheetByName: sheet, getId: () => 'ID' }), flush: () => undefined }
-  const sheets = sheetsService ? { Spreadsheets: { batchUpdate: (body: { requests: Request[] }) => void sent.push(body.requests) } } : undefined
-  new Function('SpreadsheetApp', 'Sheets', `${gs}\n;addCharts()`)(spreadsheetApp, sheets)
-  return sent
-}
+const tabs = TABS.map((title, i) => ({ properties: { title, sheetId: i + 1 }, charts: title === 'Balances' ? [{ chartId: 99 }] : [] }))
+const addCharts = (sheetsService: boolean) => runAddCharts(gs, tabs, sheetsService)
 
 // 'Balances!B50:M50' from a grid range.
 const a1 = (s: Source) => {
@@ -27,7 +19,7 @@ const a1 = (s: Source) => {
 
 function charts() {
   const out: Record<string, { domain: string; series: string[]; type: string; at: string }> = {}
-  for (const { addChart } of addCharts(true)[0]) {
+  for (const { addChart } of addCharts(true)[0] as any[]) {
     if (!addChart) continue
     const { spec, position } = addChart.chart
     const { anchorCell: c } = position.overlayPosition

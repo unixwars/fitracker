@@ -30,6 +30,9 @@ The app creates new sheets from `public/template-snapshot.json`, not from the Go
    test sheet from the snapshot and saves the file only if that works.
 4. Look over the test sheet (charts, no private text on the formula tabs), delete it, and commit the file.
 
+The snapshot's charts come from `addCharts` in the script, not from the Google Sheet you pick (the Sheets API
+leaves out the series of charts over blank cells). Change charts in the script; changes made by hand do not carry over.
+
 Running `buildTemplate` again is safe: existing tabs are reused, data rows are never cleared, headers,
 formulas, validation and protections are rewritten, and the view tabs are rebuilt keeping their selector values.
 
