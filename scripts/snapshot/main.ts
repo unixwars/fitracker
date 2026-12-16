@@ -20,6 +20,7 @@ async function build(): Promise<void> {
   if (!token) throw new Error('Not signed in')
   const id = await pickSheet(token, env.VITE_GOOGLE_API_KEY ?? '', env.VITE_GOOGLE_PROJECT_NUMBER ?? '')
   if (!id) return log('Cancelled.')
+  log(`Reading the file you picked: ${sheetUrl(id)}`)
   const read = await request<SpreadsheetBody>('GET', `${SHEETS_BASE}/${id}?fields=${encodeURIComponent(SNAPSHOT_FIELDS)}`)
   const snapshot = await toTemplateSnapshot(read, script)
   log('Template read. Creating a test sheet…')
