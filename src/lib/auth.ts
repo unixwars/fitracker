@@ -3,7 +3,7 @@ import type { Kv } from './kv'
 import { loadScript } from './loadScript'
 
 const SCOPE = 'https://www.googleapis.com/auth/drive.file'
-const GIS = 'https://accounts.google.com/gsi/client'
+export const GIS = 'https://accounts.google.com/gsi/client'
 const EARLY_MS = 60_000
 
 const REFRESH_BEFORE_MS = 4 * 60_000
