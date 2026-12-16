@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import gs from '../../template/build-template.gs?raw'
-import { sha256Hex, toTemplateSnapshot, type SpreadsheetBody } from './templateSnapshot'
+import { BOOK_VERSION, LEDGER, META_KEY, SNAPSHOTS } from './schema'
+import { sha256Hex, toTemplateSnapshot, type SpreadsheetBody, type TemplateSnapshot } from './templateSnapshot'
+import committed from '../../public/template-snapshot.json?raw'
 
 const versionTag = { metadataId: 7, metadataKey: 'fitracker.schemaVersion', metadataValue: '3', visibility: 'DOCUMENT', location: { locationType: 'SPREADSHEET', spreadsheet: true } }
 type Cell = Record<string, unknown>
@@ -84,5 +86,21 @@ describe('toTemplateSnapshot', () => {
   it('refuses a missing or wrong schema version', async () => {
     await expect(run({ ...book(), developerMetadata: [] })).rejects.toThrow('schemaVersion')
     await expect(run({ ...book(), developerMetadata: [{ ...versionTag, metadataValue: '2' }] })).rejects.toThrow('schemaVersion')
+  })
+})
+
+describe('the committed snapshot', () => {
+  const snapshot = JSON.parse(committed) as TemplateSnapshot
+  const header = (tab: string) => snapshot.spreadsheet.sheets.find((s) => s.properties.title === tab)?.data?.[0].rowData?.[0].values?.map((c) => c.userEnteredValue?.stringValue)
+  it('was generated from the current template script (regenerate it: template/README.md)', async () => {
+    expect(snapshot.scriptSha256).toBe(await sha256Hex(gs))
+  })
+  it('has the Ledger and Snapshots headers and the schema version', () => {
+    expect(header(LEDGER.tab)?.slice(0, LEDGER.headers.length)).toEqual([...LEDGER.headers])
+    expect(header(SNAPSHOTS.tab)?.slice(0, SNAPSHOTS.headers.length)).toEqual([...SNAPSHOTS.headers])
+    expect(snapshot.spreadsheet.developerMetadata).toMatchObject([{ metadataKey: META_KEY, metadataValue: String(BOOK_VERSION) }])
+  })
+  it('holds no email address', () => {
+    expect(committed).not.toMatch(/[\w.+-]+@[\w-]+\.\w+/)
   })
 })
