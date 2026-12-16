@@ -55,7 +55,7 @@
 **Interfaces (produces):**
 - `SNAPSHOT_FILE = 'template-snapshot.json'`
 - `SNAPSHOT_FIELDS = 'properties,developerMetadata,namedRanges,sheets(properties,merges,conditionalFormats,protectedRanges,basicFilter,bandedRanges,developerMetadata,data(startRow,startColumn,rowData(values(userEnteredValue,userEnteredFormat,dataValidation,note,textFormatRuns)),rowMetadata,columnMetadata))'`
-- Charts (added 2026-12-16): `runAddCharts(script, tabs)` in `src/lib/templateCharts.ts` runs the script's `addCharts` against stand-ins, and `toTemplateSnapshot` puts those charts on their tabs in place of anything read. Reason: the API leaves out series over blank cells.
+- Charts (added 2026-12-16): `scriptCharts(script, tabs)` in `src/lib/templateCharts.ts` runs the script's `chartRequests`, and `toTemplateSnapshot` puts those charts on their tabs in place of anything read. Reason: the API leaves out series over blank cells.
 - `type TemplateSnapshot = { scriptSha256: string; spreadsheet: SpreadsheetBody }` (define `SpreadsheetBody` as loosely as the code allows: `properties`, `sheets`, `developerMetadata`, `namedRanges`)
 - `sha256Hex(text: string): Promise<string>`
 - `toTemplateSnapshot(read: SpreadsheetBody, script: string): Promise<TemplateSnapshot>`

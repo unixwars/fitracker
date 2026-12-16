@@ -27,8 +27,8 @@ Google's file picker (which also fails when third-party cookies are blocked). A 
 - A developer tool reads the template (`spreadsheets.get`: sheet properties, cells, formats, validation, merges,
   protected ranges, row and column sizes, named ranges, developer metadata) and writes the snapshot file.
   Editor lists and server-only fields are dropped. It needs a Google sign-in and one pick of the template.
-- Charts are not read from the template: the tool runs the script's `addCharts` against stand-ins and takes the
-  chart definitions from its request. The Sheets API leaves out every series whose cells are blank, which on an
+- Charts are not read from the template: the tool runs the script's `chartRequests`, which returns the chart
+  definitions that `addCharts` sends. The Sheets API leaves out every series whose cells are blank, which on an
   empty template is most of them. A chart changed by hand in the template does not carry over.
 - The snapshot is committed to the repository, fetched only when someone taps **Create**, and left out of the service
   worker's precache. Creating needs a connection, as before.
