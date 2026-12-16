@@ -11,7 +11,7 @@ import { pickSheet } from './lib/picker'
 import { createFromSnapshot } from './lib/createSheet'
 import { messages } from './lib/messages'
 import { createSheetsApi } from './lib/sheets/api'
-import { SNAPSHOT_FILE } from './lib/templateSnapshot'
+import { SNAPSHOT_FILE } from './lib/snapshotFile'
 import { installer } from './lib/installPrompt.svelte'
 
 // First thing, before anything is awaited: Chrome fires the install event once, early.
@@ -41,7 +41,7 @@ async function makeEnv(): Promise<Env> {
       const token = auth.token()
       return token ? pickSheet(token, import.meta.env.VITE_GOOGLE_API_KEY ?? '', import.meta.env.VITE_GOOGLE_PROJECT_NUMBER ?? '') : Promise.resolve(null)
     },
-    createSheet: () => createFromSnapshot(api, import.meta.env.BASE_URL + SNAPSHOT_FILE, messages.templateCopyName),
+    createSheet: () => createFromSnapshot(api, import.meta.env.BASE_URL + SNAPSHOT_FILE, messages.newSheetName),
   }
 }
 

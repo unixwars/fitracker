@@ -2,11 +2,12 @@
 import { writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
+import { SNAPSHOT_FILE } from '../../src/lib/snapshotFile.ts'
 
 const ORIGIN = 'http://localhost:5173' // the origin the OAuth client allows in development
 const root = fileURLToPath(new URL('.', import.meta.url))
 const repo = fileURLToPath(new URL('../..', import.meta.url))
-const target = fileURLToPath(new URL('../../public/template-snapshot.json', import.meta.url))
+const target = fileURLToPath(new URL(`../../public/${SNAPSHOT_FILE}`, import.meta.url))
 
 export default defineConfig({
   root,

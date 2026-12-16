@@ -1,9 +1,8 @@
 // The snapshot of the template that Create posts to the Sheets API (docs/designs/specs/2026-12-16-create-sheet-from-snapshot.md).
 // Built by scripts/snapshot from a spreadsheets.get of the template. It is committed to a public repo, so it refuses user data.
-import { ACCOUNTS, BOOK_VERSION, BUDGETS, CATEGORIES, LEDGER, META_KEY, RATES, SETTINGS, SNAPSHOTS, VIEW_TABS } from './schema'
+import { ACCOUNTS, BOOK_VERSION, BUDGETS, CATEGORIES, LEDGER, META_KEY, RATES, REFERENCE, SETTINGS, SNAPSHOTS, VIEW_TABS } from './schema'
 import { numToCol } from './sheets/a1'
 
-export const SNAPSHOT_FILE = 'template-snapshot.json'
 export const SNAPSHOT_FIELDS = 'properties,developerMetadata,namedRanges,sheets(properties,merges,conditionalFormats,protectedRanges,charts,basicFilter,bandedRanges,developerMetadata,data(startRow,startColumn,rowData(values(userEnteredValue,userEnteredFormat,dataValidation,note,textFormatRuns)),rowMetadata,columnMetadata))'
 
 type Cell = { userEnteredValue?: { formulaValue?: string; boolValue?: boolean; stringValue?: string; numberValue?: number }; note?: string }
@@ -40,10 +39,9 @@ function refuseUserData(sheet: Sheet): void {
   const tab = sheet.properties.title
   if (!TABS.includes(tab)) throw new Error(`Unknown tab: ${tab}`)
   for (const { row, name, cell } of cells(sheet)) {
-    if (DATA_TABS.includes(tab) && row > 1 && holdsSomething(cell)) throw new Error(`${name} holds data: empty it in the template`)
-    if (tab !== SETTINGS.tab) continue
-    if (row > SETTINGS_ROWS && holdsSomething(cell)) throw new Error(`${name} holds data: empty it in the template`)
-    if (name === `${SETTINGS.tab}!B1` && cell.userEnteredValue?.stringValue !== BASE_CURRENCY) throw new Error(`${name} must be ${BASE_CURRENCY} in the template`)
+    const mustBeEmpty = DATA_TABS.includes(tab) ? row > 1 : tab === SETTINGS.tab && row > SETTINGS_ROWS
+    if (mustBeEmpty && holdsSomething(cell)) throw new Error(`${name} holds data: empty it in the template`)
+    if (name === REFERENCE.base && cell.userEnteredValue?.stringValue !== BASE_CURRENCY) throw new Error(`${name} must be ${BASE_CURRENCY} in the template`)
   }
 }
 

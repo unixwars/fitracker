@@ -3,7 +3,9 @@ import script from '../../template/build-template.gs?raw'
 import { createAuth, GIS } from '../../src/lib/auth'
 import { loadScript } from '../../src/lib/loadScript'
 import { pickSheet } from '../../src/lib/picker'
-import { createSheetsApi, createSheetsRequest } from '../../src/lib/sheets/api'
+import { createSheetsApi, createSheetsRequest, SHEETS_BASE } from '../../src/lib/sheets/api'
+import { withTitle } from '../../src/lib/createSheet'
+import { sheetUrl } from '../../src/lib/sheetLinks'
 import { SNAPSHOT_FIELDS, toTemplateSnapshot, type SpreadsheetBody } from '../../src/lib/templateSnapshot'
 
 const env = import.meta.env
@@ -18,15 +20,15 @@ async function build(): Promise<void> {
   if (!token) throw new Error('Not signed in')
   const id = await pickSheet(token, env.VITE_GOOGLE_API_KEY ?? '', env.VITE_GOOGLE_PROJECT_NUMBER ?? '')
   if (!id) return log('Cancelled.')
-  const read = await request<SpreadsheetBody>('GET', `https://sheets.googleapis.com/v4/spreadsheets/${id}?fields=${encodeURIComponent(SNAPSHOT_FIELDS)}`)
+  const read = await request<SpreadsheetBody>('GET', `${SHEETS_BASE}/${id}?fields=${encodeURIComponent(SNAPSHOT_FIELDS)}`)
   const snapshot = await toTemplateSnapshot(read, script)
   log('Template read. Creating a test sheet…')
-  const body = { ...snapshot.spreadsheet, properties: { ...snapshot.spreadsheet.properties, title: 'Fitracker snapshot test' } }
+  const body = withTitle(snapshot.spreadsheet, 'Fitracker snapshot test')
   const made = await createSheetsApi(() => auth.token()).createSpreadsheet(body)
   const saved = await fetch('/save', { method: 'POST', body: JSON.stringify(snapshot) })
   if (!saved.ok) throw new Error(`Saving failed: ${saved.status}`)
   log('Saved public/template-snapshot.json.')
-  log(`Look over the test sheet (charts, no private text), then delete it:\nhttps://docs.google.com/spreadsheets/d/${made}/edit`)
+  log(`Look over the test sheet (charts, no private text), then delete it:\n${sheetUrl(made)}`)
 }
 
 // Loaded now so that the sign-in window opens straight from the click and is not blocked.
