@@ -97,8 +97,12 @@ browser to Google. It needs Cloudflare Pages and the app served at the root of i
    openssl rand -base64 32 | pnpm dlx wrangler pages secret put AUTH_COOKIE_KEY --project-name <name>
    ```
 
+   `GOOGLE_CLIENT_ID` must be the client the app is built with. The commands also read piped input, so you can feed
+   them from your secret manager instead of pasting. `pages secret list --project-name <name>` shows which are set.
+
 3. Build with `VITE_AUTH_SERVER=1` and deploy from the repository root, so that `functions/` is included. For a
-   Git-connected project add `VITE_AUTH_SERVER` under *Variables and secrets*.
+   Git-connected project add `VITE_AUTH_SERVER` under *Variables and secrets*, for **Production** only, after the
+   secrets are set; then push, or choose **Retry deployment**. To turn it off, remove the variable and redeploy.
 
 `pnpm dev` keeps the hourly sign-in. The server sign-in works only on addresses registered as redirect URIs, so do not
 set `VITE_AUTH_SERVER` for preview builds.

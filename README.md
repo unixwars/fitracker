@@ -6,8 +6,8 @@
 
 A fast, installable, offline-first phone app for the budget ledger you keep in Google Sheets.
 Add an expense in a few taps, see budget vs actual by month and year, and keep using the sheet
-itself: **the sheet is the only database**. There is no server of ours; the app talks to
-the Google Sheets API straight from your browser.
+itself: **the sheet is the only database**. The app talks to
+the Google Sheets API straight from your browser, and no server of ours sees your data.
 
 - **Quick entry.** Amount, one tap on a suggested place, Save. The date defaults to today, the
   account to the last one you used, and the account decides the currency. Place, description,
@@ -33,6 +33,8 @@ the Google Sheets API straight from your browser.
   everyone who shares the sheet sees them. Appearance (system, light, dark) is the icon at the top
   right.
 - **Shared by whoever has the sheet.** Each person signs in with their own Google account.
+- **Stay signed in (optional).** A deployment can add a small sign-in server so people stay signed
+  in for months instead of about an hour. It handles sign-in only.
 
 ## Run it
 

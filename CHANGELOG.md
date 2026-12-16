@@ -6,6 +6,13 @@ All notable changes are documented here. The format is based on [Keep a Changelo
 
 ## [Unreleased]
 
+---
+
+## [0.4.0] - 2026-12-16
+
+### Added
+- Stay signed in (optional, for deployments that turn it on): a small sign-in server (four Cloudflare Pages Functions under `functions/`) keeps you signed in for months instead of about an hour. The refresh token lives only in an encrypted `HttpOnly` cookie, and the server never sees sheet data. Signing out signs you out on your other devices too. See `docs/deploy-your-own.md`, "Stay signed in". Not yet checked in an installed iPhone app.
+
 ### Changed
 - README and docs brought up to date with 0.3.0: Overview, Year view, balances, shared settings, adding accounts and categories, Undo and Redo, the current design doc and the verification checklist.
 
@@ -94,6 +101,7 @@ First release.
 ### Notes
 - The budget template is `assets/FIRE-TEMPLATE.xlsx`; see `docs/deploy-your-own.md` to run your own copy.
 
+[0.4.0]: https://github.com/unixwars/fitracker/releases/tag/v0.4.0
 [0.3.0]: https://github.com/unixwars/fitracker/releases/tag/v0.3.0
 [0.2.1]: https://github.com/unixwars/fitracker/releases/tag/v0.2.1
 [0.2.0]: https://github.com/unixwars/fitracker/releases/tag/v0.2.0
