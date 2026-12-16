@@ -85,6 +85,7 @@ export class AppState {
   signInProblem = $state('') // about the sign-in server; shown on every screen
   pickerHelp = $state(false) // a link attempt ended with no sheet: the first-run screen opens the cookie help
   syncing = $state(false)
+  private unopened: string | null = null // a sheet Create made and could not open yet
   creating = $state(false) // the new sheet is being made: the first-run buttons wait
   private again = false // a change arrived while a sync was running
 
@@ -637,12 +638,15 @@ export class AppState {
         this.setUserSignedOut(false)
         this.signedIn = true
         void this.refreshAccount()
-        await this.linkId(await this.env.createSheet())
+        this.unopened ??= await this.env.createSheet()
+        await this.linkId(this.unopened)
+        this.unopened = null
       } finally {
         this.creating = false
       }
-    } catch {
-      this.message = messages.createFailed
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) this.unopened = null // deleted since: make another
+      this.message = this.unopened ? messages.createdNotOpened : messages.createFailed
     }
   }
 
@@ -661,6 +665,7 @@ export class AppState {
       if (!(err instanceof NewerThanApp)) throw err // a newer sheet links read-only
     }
     if (this.sheetId !== id) { await this.forgetBook(); this.resetSheetInfo() }
+    this.unopened = null
     this.config.linkSheet(id)
     this.sheetId = id
     this.build()

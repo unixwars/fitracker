@@ -202,6 +202,30 @@ describe('createFromTemplate', () => {
     expect(app.status).toBe('unlinked')
     expect(app.creating).toBe(false)
   })
+  it('a sheet that was made but could not be opened is opened on the next tap, not made again', async () => {
+    let made = 0
+    const { app, fake } = setup({ linked: false, create: async () => { made++; return 'NEW' } })
+    seedLedger(fake, 'NEW', { today })
+    await app.init()
+    fake.failNext(429)
+    await app.createFromTemplate()
+    expect(app.message).toBe(messages.createdNotOpened)
+    expect(app.sheetId).toBeNull()
+    await app.createFromTemplate()
+    expect(made).toBe(1)
+    expect(app.sheetId).toBe('NEW')
+    expect(app.message).toBe('')
+  })
+  it('a made sheet that has gone from Drive is made again', async () => {
+    let made = 0
+    const { app, fake } = setup({ linked: false, create: async () => (++made === 1 ? 'GONE' : 'NEW') })
+    seedLedger(fake, 'NEW', { today })
+    await app.init()
+    await app.createFromTemplate() // GONE does not exist: the fake answers 404
+    await app.createFromTemplate()
+    expect(made).toBe(2)
+    expect(app.sheetId).toBe('NEW')
+  })
   it('a second tap while creating makes one sheet, and Link waits too', async () => {
     let made = 0
     let release!: () => void

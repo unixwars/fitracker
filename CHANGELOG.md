@@ -12,6 +12,7 @@ All notable changes are documented here. The format is based on [Keep a Changelo
 
 ### Added
 - A short usage guide, behind the **?** at the top right: getting started, what you can record, why small differences are normal and how a yearly balance snapshot corrects them, and what is changed in the app or in the sheet. It works offline.
+- If a new sheet is made but cannot be opened (a dropped connection), the next tap opens that sheet instead of making another.
 
 ### Changed
 - **Create a new sheet** (was "Create your sheet from the template") makes the sheet directly from a snapshot of the template: no file picker and no template copy. `VITE_TEMPLATE_COPY_URL` is no longer used.

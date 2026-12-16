@@ -1,0 +1,2 @@
+# The snapshot test hashes this file: keep its line endings the same on every checkout.
+template/*.gs text eol=lf

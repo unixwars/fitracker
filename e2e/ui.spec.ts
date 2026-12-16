@@ -359,12 +359,15 @@ test('the ? next to the appearance menu opens the usage guide, in the chosen the
   await page.goto('/')
   await page.getByTestId('theme-menu').click()
   await page.getByTestId('theme-dark').click()
-  const opened = page.waitForEvent('popup')
+  // The same window: an installed iPhone app would open a new one in Safari, which does not share the app's storage.
   await page.getByRole('link', { name: 'How to use fitracker' }).click()
-  const guide = await opened
+  const guide = page
   await expect(guide.getByRole('heading', { level: 1, name: 'How to use fitracker' })).toBeVisible()
   for (const name of ['What you can record', 'Small differences are normal', 'What you can change in the app']) await expect(guide.getByRole('heading', { name })).toBeVisible()
   await expect(guide.locator('html')).toHaveAttribute('data-theme', 'dark')
   await guide.getByRole('link', { name: 'Back to the app' }).click()
   await expect(guide.getByTestId('tab-add')).toBeVisible()
+  expect(page.context().pages()).toHaveLength(1)
+  await page.goForward() // "Back" went back in history, so the guide is still ahead
+  await expect(page.getByRole('heading', { level: 1, name: 'How to use fitracker' })).toBeVisible()
 })

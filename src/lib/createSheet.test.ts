@@ -18,6 +18,12 @@ describe('createFromSnapshot', () => {
     expect(urls).toEqual(['/base/template-snapshot.json'])
     expect(api.created).toEqual([{ properties: { locale: 'en_GB', title: 'Fitracker' }, sheets: snapshot.spreadsheet.sheets }])
   })
+  it('asks the server again instead of using a cached copy', async () => {
+    const init: unknown[] = []
+    const fetchImpl = (async (_url: string, options: unknown) => { init.push(options); return new Response(JSON.stringify(snapshot)) }) as unknown as typeof fetch
+    await createFromSnapshot(createFakeSheets(), '/x', 'F', fetchImpl)
+    expect(init).toEqual([{ cache: 'no-cache' }])
+  })
   it('fails on a 404 without creating', async () => {
     const api = createFakeSheets()
     await expect(createFromSnapshot(api, '/x', 'F', serve('missing', 404).fetchImpl)).rejects.toBeInstanceOf(ApiError)
