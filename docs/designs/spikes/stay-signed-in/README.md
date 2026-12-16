@@ -4,13 +4,13 @@ Throwaway. Question: after the trip to Google, do both cookies work inside a hom
 
 ## Run it
 
-From this folder:
+In a terminal inside the devbox (Node is there), from this folder:
 
 ```bash
-pnpm dlx wrangler login   # once
-pnpm dlx wrangler pages deploy public --project-name fitracker-signin-spike --branch main
-pnpm dlx wrangler pages secret put GOOGLE_CLIENT_ID --project-name fitracker-signin-spike   # paste the client ID
-pnpm dlx wrangler pages deploy public --project-name fitracker-signin-spike --branch main   # picks up the value
+npx --yes wrangler@4 login --device   # once
+npx --yes wrangler@4 pages deploy public --project-name fitracker-signin-spike --branch main
+npx --yes wrangler@4 pages secret put GOOGLE_CLIENT_ID --project-name fitracker-signin-spike   # paste the client ID
+npx --yes wrangler@4 pages deploy public --project-name fitracker-signin-spike --branch main   # picks up the value
 ```
 
 In Google Cloud, on the OAuth client, add `https://fitracker-signin-spike.pages.dev/api/auth/callback` (use the host Wrangler printed) under *Authorized redirect URIs*. It can take a few minutes to apply.
@@ -23,7 +23,7 @@ In Google Cloud, on the OAuth client, add `https://fitracker-signin-spike.pages.
 4. Close the app fully and reopen it. **Pass:** still `cookie: true`.
 5. Afterwards delete the icon, and sign that Google account out on a borrowed phone.
 
-Then delete the Pages project and the redirect URI.
+Then delete the Pages project and the redirect URI, and run `npx --yes wrangler@4 logout`.
 
 ## Result
 
