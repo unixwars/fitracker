@@ -26,12 +26,13 @@ the Google Sheets API straight from your browser, and no server of ours sees you
 - **Balances.** Record an account balance (a snapshot) from Activity, offline too; net worth in
   the Year view starts from your latest snapshot of each account.
 - **One ledger for all years.** A single sheet holds every year, with account balances (snapshots),
-  monthly rates and summary tabs. Create your own from the template on first run.
+  monthly rates and summary tabs. **Create a new sheet** makes your own on first run.
 - **Settings.** Choose per account whether it counts in the Month and Year totals, pick an emoji
   for any account or category, and add accounts and categories without opening the sheet. These
   settings are stored in the sheet's own metadata or in its `Accounts` and `Categories` tabs, so
   everyone who shares the sheet sees them. Appearance (system, light, dark) is the icon at the top
   right.
+- **Usage guide.** The **?** next to the appearance icon explains how to use the app, offline too.
 - **Shared by whoever has the sheet.** Each person signs in with their own Google account.
 - **Stay signed in (optional).** A deployment can add a small sign-in server so people stay signed
   in for months instead of about an hour. It handles sign-in only.

@@ -6,8 +6,19 @@ All notable changes are documented here. The format is based on [Keep a Changelo
 
 ## [Unreleased]
 
+---
+
+## [0.5.0] - 2026-12-16
+
+### Added
+- A short usage guide, behind the **?** at the top right: getting started, what you can record, why small differences are normal and how a yearly balance snapshot corrects them, and what is changed in the app or in the sheet. It works offline.
+
 ### Changed
-- **Create your sheet** makes the sheet directly from a snapshot of the template: no file picker and no template copy. `VITE_TEMPLATE_COPY_URL` is no longer used.
+- **Create a new sheet** (was "Create your sheet from the template") makes the sheet directly from a snapshot of the template: no file picker and no template copy. `VITE_TEMPLATE_COPY_URL` is no longer used.
+- The first screen's "How it works" now says to add accounts and categories, which a new sheet does not have.
+
+### Fixed
+- The "Missing a category" hint named a "Month screen" that is now called Overview, and the note on shared settings said the sheet is not changed although adding an account writes to it.
 
 ---
 

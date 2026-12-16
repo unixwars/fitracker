@@ -106,7 +106,7 @@ set `VITE_AUTH_SERVER` for preview builds.
 
 ## 4. First run
 
-1. Open the app. The first-run screen offers **Create your sheet from the template**: the app makes the sheet in
+1. Open the app. The first-run screen offers **Create a new sheet**: the app makes the sheet in
    your Drive from `public/template-snapshot.json` and links it. There is nothing to pick and no template to
    publish.
 2. Already have a sheet from the template (see [template.md](template.md))? Choose **I already have a sheet: link

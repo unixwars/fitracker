@@ -27,8 +27,8 @@ S7. **iPhone, installed app** (required before the pull request): sign in from t
 
 ## C. First run and linking
 
-4. Open the app in a fresh browser profile. *Pass:* the first screen offers **Create your sheet from the template**.
-5. Tap it and sign in. *Pass:* no file picker; a sheet named `Fitracker` appears in My Drive, has no attached script, and the app opens on the Add form. Add an entry. *Pass:* it shows on `Monthly Summary` and `Balances` with their charts, and no cell shows an error.
+4. Open the app in a fresh browser profile. *Pass:* the first screen offers **Create a new sheet**.
+5. Tap it and sign in. *Pass:* no file picker; a sheet named `Fitracker` appears in My Drive, has no attached script, and the app opens on the Add form. Add an account and a category in Settings, then an entry. *Pass:* it shows on `Monthly Summary` and `Balances` with their charts, and no cell shows an error. Tap **?** at the top right. *Pass:* the usage guide opens, on the installed app too, and **Back to the app** returns.
 6. Settings → **Link a different sheet** and **Unlink**. *Pass:* unlinking warns first and says the sheet is not changed; after unlinking the first-run screen shows; relinking works.
 7. Link a v0.1 yearly sheet (a copy). *Pass:* the app says "That sheet is not a fitracker ledger" and the previous link is unchanged.
 8. In Google Sheets delete the `fitracker.schemaVersion` metadata of your copy (Data → Named ranges and metadata, or the template's `showSchemaVersion`), then reload the app. *Pass:* the app re-stamps it with one write and keeps working.
