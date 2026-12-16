@@ -171,7 +171,7 @@ export const messages = {
   ops: { add: 'Added', edit: 'Edited', delete: 'Deleted' },
   snapshotOps: { add: 'Added a balance', delete: 'Deleted a balance' },
   unrecognisedBanner: 'This sheet is not a fitracker ledger, so the app will not read or write it. Link the ledger sheet in Settings.',
-  copyFailed: 'Could not create your sheet from the template. Try again, or open the template and make a copy yourself.',
+  createFailed: 'Could not create your sheet. Check your connection and try again.',
   templateCopyName: 'Fitracker',
   linkNotLedger: 'That sheet is not a fitracker ledger, so the link was not changed.',
   unreadableRow: (tab: string, row: number) => `${tab} › row ${row}`,

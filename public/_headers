@@ -10,6 +10,9 @@
   Cache-Control: no-cache
 /manifest.webmanifest
   Cache-Control: no-cache
+# Read only by "Create": a new release must get the new one.
+/template-snapshot.json
+  Cache-Control: no-cache
 
 # Hashed build output never changes under the same name.
 /assets/*

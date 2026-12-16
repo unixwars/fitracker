@@ -17,12 +17,12 @@ const e = (id: string, o: Partial<Entry> = {}): Entry => ({
 })
 const auth: Auth = { token: () => 'tok', signIn: async () => undefined, silentSignIn: async () => true, signOut: () => undefined, onExpired: () => undefined, onExpiring: () => undefined }
 
-function setup(opts: { linked?: boolean; entries?: Entry[]; pick?: string | null; copy?: () => Promise<string | null>; auth?: Auth } = {}) {
+function setup(opts: { linked?: boolean; entries?: Entry[]; pick?: string | null; create?: () => Promise<string>; auth?: Auth } = {}) {
   const fake = createFakeSheets()
   seedLedger(fake, 'S1', { today, entries: opts.entries ?? [e('a')] })
   const data = new Map<string, string>(opts.linked === false ? [] : [['fitracker.sheet', 'S1']])
   const idb = new IDBFactory()
-  const env: Env = { storage: { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) }, idb, api: fake, auth: opts.auth ?? auth, pick: async () => ('pick' in opts ? opts.pick! : 'S1'), copyTemplate: opts.copy ?? (async () => null) }
+  const env: Env = { storage: { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) }, idb, api: fake, auth: opts.auth ?? auth, pick: async () => ('pick' in opts ? opts.pick! : 'S1'), createSheet: opts.create ?? (async () => 'S1') }
   return { fake, env, data, idb, app: new AppState(env) }
 }
 const writes = (fake: FakeSheets) => ['valuesBatchUpdate', 'valuesBatchClear', 'setMetadata'].reduce((n, m) => n + fake.count(m), 0)
@@ -174,46 +174,52 @@ describe('pickerHelp', () => {
     await ok.app.link()
     expect(ok.app.pickerHelp).toBe(false)
   })
-  it('is raised when copying the template fails, and when its Picker is cancelled', async () => {
-    const failed = setup({ linked: false, copy: async () => { throw new Error('x') } })
+  it('a failed create does not open the Picker help', async () => {
+    const failed = setup({ linked: false, create: async () => { throw new Error('x') } })
     await failed.app.init()
     await failed.app.createFromTemplate()
-    expect(failed.app.pickerHelp).toBe(true)
-    const cancelled = setup({ linked: false, copy: async () => null })
-    await cancelled.app.init()
-    await cancelled.app.createFromTemplate()
-    expect(cancelled.app.pickerHelp).toBe(true)
+    expect(failed.app.pickerHelp).toBe(false)
   })
 })
 
 describe('createFromTemplate', () => {
-  it('links the copy and syncs', async () => {
-    const { app, fake, data } = setup({ linked: false, copy: async () => 'COPY' })
-    seedLedger(fake, 'COPY', { today, entries: [e('c1')] })
+  it('links the new sheet and syncs', async () => {
+    const { app, fake, data } = setup({ linked: false, create: async () => 'NEW' })
+    seedLedger(fake, 'NEW', { today, entries: [e('c1')] })
     await app.init()
     await app.createFromTemplate()
-    expect(app.sheetId).toBe('COPY')
-    expect(data.get('fitracker.sheet')).toBe('COPY')
+    expect(app.sheetId).toBe('NEW')
+    expect(data.get('fitracker.sheet')).toBe('NEW')
     expect(app.status).toBe('ok')
     expect(app.entries.map((x) => x.id)).toEqual(['c1'])
+    expect(app.creating).toBe(false)
   })
-  it('a cancelled Picker leaves the state untouched', async () => {
-    const { app } = setup({ linked: false, copy: async () => null })
+  it('a failed create sets createFailed, stays unlinked and can be retried', async () => {
+    const { app } = setup({ linked: false, create: async () => { throw new ApiError(403, 'no') } })
     await app.init()
     await app.createFromTemplate()
-    expect(app.sheetId).toBeNull()
+    expect(app.message).toBe(messages.createFailed)
     expect(app.status).toBe('unlinked')
-    expect(app.message).toBe('')
+    expect(app.creating).toBe(false)
   })
-  it('a failed copy sets copyFailed and stays unlinked', async () => {
-    const { app } = setup({ linked: false, copy: async () => { throw new ApiError(403, 'File not found') } })
+  it('a second tap while creating makes one sheet, and Link waits too', async () => {
+    let made = 0
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    const { app, fake } = setup({ linked: false, pick: 'OTHER', create: async () => { made++; await gate; return 'NEW' } })
+    seedLedger(fake, 'NEW', { today })
     await app.init()
+    const first = app.createFromTemplate()
+    await vi.waitFor(() => expect(app.creating).toBe(true))
     await app.createFromTemplate()
-    expect(app.message).toBe(messages.copyFailed)
-    expect(app.status).toBe('unlinked')
+    await app.link()
+    release()
+    await first
+    expect(made).toBe(1)
+    expect(app.sheetId).toBe('NEW')
   })
-  it('a copy that is not a ledger sheet is not linked', async () => {
-    const { app, fake } = setup({ linked: false, copy: async () => 'LEGACY' })
+  it('a new sheet that is not a ledger is not linked', async () => {
+    const { app, fake } = setup({ linked: false, create: async () => 'LEGACY' })
     seedLegacy(fake, 'LEGACY')
     await app.init()
     await app.createFromTemplate()
@@ -225,7 +231,7 @@ describe('createFromTemplate', () => {
 describe('review fixes', () => {
   it('create from the template is refused while changes are waiting, and nothing is lost (M1)', async () => {
     let copied = 0
-    const { app, fake } = setup({ copy: async () => { copied++; return 'COPY' } })
+    const { app, fake } = setup({ create: async () => { copied++; return 'COPY' } })
     seedLedger(fake, 'COPY', { today })
     await app.init()
     await app.db.put(makeOp('add', e('p')))
@@ -475,7 +481,7 @@ describe('staying signed in through the sign-in server', () => {
     const { auth, state } = server()
     let release!: () => void
     state.gate = new Promise<void>((r) => (release = r))
-    const { app } = setup({ auth, linked: false, copy: async () => null })
+    const { app } = setup({ auth, linked: false, create: async () => 'S1' })
     const started = app.init()
     await vi.waitFor(() => expect(auth.silentSignIn).toHaveBeenCalled())
     const tapped = app.createFromTemplate()

@@ -62,7 +62,7 @@ test('a hand-typed row that is not understood shows under Needs attention', asyn
 test('first run creates the sheet from the template', async ({ page }) => {
   await page.goto('/?unlinked')
   await expect(page.getByTestId('first-run')).toBeVisible()
-  await page.getByTestId('create-from-template').click() // one tap links the copy
+  await page.getByTestId('create-from-template').click() // one tap creates and links the sheet
   await expect(page.getByTestId('categories').locator('option', { hasText: 'Bills' })).toBeAttached() // the lists have loaded
 })
 

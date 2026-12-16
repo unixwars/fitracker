@@ -12,7 +12,6 @@ import { createLedgerStore } from './sheets/ledgerStore'
 import type { SheetsApi } from './sheets/types'
 import { ensureVersion } from './sheets/version'
 import type { EntryStore } from './store'
-import { TEMPLATE_COPY_URL } from './templateCopy'
 import { messages } from './messages'
 import { accountEmoji } from './accountIcon'
 import { accountIconKey, accountKey, categoryIconKey, isEmoji, applyOverrides, parseOverrides, toggleValue } from './overrides'
@@ -28,7 +27,7 @@ export type Env = {
   api: SheetsApi
   auth: Auth
   pick: () => Promise<string | null>
-  copyTemplate: () => Promise<string | null> // null when the user cancels
+  createSheet: () => Promise<string> // a new sheet from the template snapshot; its id
   account?: () => Promise<string | null> // the email of the signed-in Google account, for display only
   ttlMs?: number // overrides the book refresh interval (the offline end-to-end mode uses 0)
   fake?: boolean
@@ -91,7 +90,7 @@ export class AppState {
   signInProblem = $state('') // about the sign-in server; shown on every screen
   pickerHelp = $state(false) // a link attempt ended with no sheet: the first-run screen opens the cookie help
   syncing = $state(false)
-  templateCopyUrl = TEMPLATE_COPY_URL
+  creating = $state(false) // the new sheet is being made: the first-run buttons wait
   private again = false // a change arrived while a sync was running
 
   overrides = $derived(parseOverrides(this.overrideEntries))
@@ -610,6 +609,7 @@ export class AppState {
   }
 
   async link() {
+    if (this.creating) return
     this.message = ''
     this.pickerHelp = false
     if (this.blockedByPending()) return
@@ -627,22 +627,25 @@ export class AppState {
     }
   }
 
-  // Makes the user's own copy of the template (Picker with the template preselected, then Drive files.copy) and links it.
+  // Makes the user's own sheet from the template snapshot and links it.
   async createFromTemplate() {
+    if (this.creating) return
     this.message = ''
     this.pickerHelp = false
     if (this.blockedByPending()) return
     try {
       if (!(await this.ensureSignedIn())) return
+      // Set after signing in: a sign-in that leaves the page never comes back to clear it.
+      if (this.creating) return
+      this.creating = true
       this.setUserSignedOut(false)
       this.signedIn = true
       void this.refreshAccount()
-      const id = await this.env.copyTemplate()
-      if (id) await this.linkId(id)
-      else this.pickerHelp = true
+      await this.linkId(await this.env.createSheet())
     } catch {
-      this.pickerHelp = true
-      this.message = messages.copyFailed
+      this.message = messages.createFailed
+    } finally {
+      this.creating = false
     }
   }
 

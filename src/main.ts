@@ -8,10 +8,10 @@ import { createServerAuth } from './lib/serverAuth'
 import { signInReturn } from './lib/signInReturn'
 import { createKv } from './lib/kv'
 import { pickSheet } from './lib/picker'
-import { copyTemplate } from './lib/driveCopy'
+import { createFromSnapshot } from './lib/createSheet'
 import { messages } from './lib/messages'
 import { createSheetsApi } from './lib/sheets/api'
-import { TEMPLATE_COPY_URL, templateFileId } from './lib/templateCopy'
+import { SNAPSHOT_FILE } from './lib/templateSnapshot'
 import { installer } from './lib/installPrompt.svelte'
 
 // First thing, before anything is awaited: Chrome fires the install event once, early.
@@ -29,10 +29,11 @@ async function makeEnv(): Promise<Env> {
   const { failed, cleanUrl } = signInReturn(location.href)
   if (failed) history.replaceState(null, '', cleanUrl)
   await auth.restore() // a token still valid from the last visit means no sign-in at all
+  const api = createSheetsApi(() => auth.token())
   return {
     storage: localStorage,
     idb: indexedDB,
-    api: createSheetsApi(() => auth.token()),
+    api,
     auth,
     signInFailed: failed,
     account: () => { const t = auth.token(); return t ? fetchAccountEmail(t) : Promise.resolve(null) },
@@ -40,14 +41,7 @@ async function makeEnv(): Promise<Env> {
       const token = auth.token()
       return token ? pickSheet(token, import.meta.env.VITE_GOOGLE_API_KEY ?? '', import.meta.env.VITE_GOOGLE_PROJECT_NUMBER ?? '') : Promise.resolve(null)
     },
-    // Picker with the template preselected (this is what grants drive.file access to it), then Drive files.copy.
-    copyTemplate: async () => {
-      const token = auth.token()
-      const templateId = templateFileId(TEMPLATE_COPY_URL)
-      if (!token || !templateId) return null
-      const picked = await pickSheet(token, import.meta.env.VITE_GOOGLE_API_KEY ?? '', import.meta.env.VITE_GOOGLE_PROJECT_NUMBER ?? '', { fileIds: [templateId] })
-      return picked ? copyTemplate(token, templateId, messages.templateCopyName) : null
-    },
+    createSheet: () => createFromSnapshot(api, import.meta.env.BASE_URL + SNAPSHOT_FILE, messages.templateCopyName),
   }
 }
 

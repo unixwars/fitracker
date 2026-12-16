@@ -16,7 +16,7 @@ async function setup() {
   const fake = createFakeSheets()
   seedLedger(fake, 'S1', { today: todayLocal() })
   const data = new Map<string, string>([['fitracker.sheet', 'S1']])
-  const env: Env = { storage: { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) }, idb: new IDBFactory(), api: fake, auth, pick: async () => 'S1', copyTemplate: async () => null }
+  const env: Env = { storage: { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) }, idb: new IDBFactory(), api: fake, auth, pick: async () => 'S1', createSheet: async () => 'S1' }
   const app = new AppState(env)
   await app.init()
   return { fake, app }

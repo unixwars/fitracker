@@ -15,11 +15,9 @@
   <div class="intro-tiles">{#each messages.introTiles as t (t)}<span>{t}</span>{/each}</div>
   <p>{messages.introOwnership}</p>
   <div class="choices">
-    {#if app.templateCopyUrl}
-      <button class="primary choice" onclick={() => app.createFromTemplate()} data-testid="create-from-template">{messages.createFromTemplate}</button>
-      <p class="or" data-testid="or">{messages.or}</p>
-    {/if}
-    <button class="secondary choice" onclick={() => app.link()} data-testid="link-existing">{messages.linkExisting}</button>
+    <button class="primary choice" disabled={app.creating} onclick={() => app.createFromTemplate()} data-testid="create-from-template">{messages.createFromTemplate}</button>
+    <p class="or" data-testid="or">{messages.or}</p>
+    <button class="secondary choice" disabled={app.creating} onclick={() => app.link()} data-testid="link-existing">{messages.linkExisting}</button>
   </div>
   {#if app.signedIn && app.accountEmail}<p class="muted" data-testid="account">{messages.signedInAs(app.accountEmail)}</p>{/if}
   {#if app.message}<Alert>{app.message}</Alert>{/if}
