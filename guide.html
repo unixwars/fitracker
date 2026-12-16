@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0e1418" />
+    <title>How to use fitracker</title>
+    <script type="module" src="/src/guide.ts"></script>
+  </head>
+  <body>
+    <main class="guide">
+      <p><a href="./">Back to the app</a></p>
+      <h1>How to use fitracker</h1>
+      <p>fitracker is a quick way to write down money as it moves, and to see where it goes. Everything is kept in a
+        Google Sheet that you own. You can open and edit it at any time, and no server of ours sees your data.</p>
+
+      <h2>Getting started</h2>
+      <ol>
+        <li>Sign in with Google, then <b>Create a new sheet</b>, or link a fitracker sheet you already have.</li>
+        <li>In <b>Settings</b>, add your accounts and categories. A new sheet has none.</li>
+        <li>In <b>Activity</b>, use <b>Record a balance</b> to enter what each account holds today.</li>
+        <li>From then on, add entries on the <b>Add</b> tab as you spend. <b>Overview</b> shows each month and year.</li>
+      </ol>
+
+      <h2>What you can record</h2>
+      <dl>
+        <dt>Expense</dt>
+        <dd>Money leaving one of your accounts, with a category and, if you like, a place and a description.</dd>
+        <dt>Income</dt>
+        <dd>Money arriving in an account, with a category. Record a refund as income.</dd>
+        <dt>Transfer</dt>
+        <dd>Money moved between two of your own accounts. It counts as neither spending nor income.</dd>
+        <dt>Balance snapshot</dt>
+        <dd>What an account actually holds at the end of a day. Use a minus sign for money you owe.</dd>
+      </dl>
+      <p>Amounts are in the account's currency (EUR, GBP or USD). If you type another currency, fitracker asks before
+        converting it at that month's rate.</p>
+
+      <h2>Small differences are normal</h2>
+      <p>Balances here will drift from what your bank says: a forgotten coffee, a fee, an exchange rate. That is
+        fine. Don't hunt for every cent.</p>
+      <p>Every so often, once a year for example, record a new balance snapshot for each account. fitracker then
+        counts from that real figure, and the drift before it is gone. Your past entries and spending totals stay as
+        they are.</p>
+
+      <h2>What you can change in the app</h2>
+      <ul>
+        <li>Add accounts (with their currency) and categories (expense or income).</li>
+        <li>Pick an icon for each account and category.</li>
+        <li>Choose which accounts count in the month and year totals.</li>
+        <li>Edit or delete entries, and undo or redo your changes in <b>Activity</b>.</li>
+        <li>Switch between light and dark, unlink the sheet or sign out.</li>
+      </ul>
+      <p>The icons and the choice of counted accounts are shared with everyone who uses the same sheet.</p>
+
+      <h2>What you change in the sheet</h2>
+      <ul>
+        <li>Monthly budgets, in the <b>Budgets</b> tab.</li>
+        <li>The base currency for totals, in <b>Settings</b> (EUR unless you change it).</li>
+        <li>Renaming or removing accounts and categories.</li>
+        <li>Exchange rates for months before you started, in <b>Rates</b>. The app adds the new months itself.</li>
+      </ul>
+      <p>Leave the summary tabs as they are: they are formulas. Their year and month cells choose what they show.</p>
+
+      <h2>Good to know</h2>
+      <p>Without a connection your entries are saved on the device and sent to the sheet when you are back online.</p>
+    </main>
+  </body>
+</html>

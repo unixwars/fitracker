@@ -143,3 +143,13 @@ test('the service worker leaves the sign-in server alone', async ({ page }) => {
   expect((await page.goto('/api/auth/x'))!.fromServiceWorker()).toBe(false)
   expect((await page.goto('/anything-else'))!.fromServiceWorker()).toBe(true) // the control: it is in charge
 })
+
+test('the usage guide opens with no network', async ({ page, context }) => {
+  await page.goto('/')
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined))
+  await page.reload()
+  await expect(page.getByTestId('tab-add')).toBeVisible()
+  await context.setOffline(true)
+  await page.goto('/guide.html')
+  await expect(page.getByRole('heading', { level: 1, name: 'How to use fitracker' })).toBeVisible()
+})

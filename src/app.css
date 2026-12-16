@@ -210,9 +210,10 @@ input[type=checkbox] { width: 24px; min-height: 24px; flex: none; accent-color: 
 .center { text-align: center; margin: 0 0 12px; }
 
 /* Header: the status pill and the appearance menu sit together at the top right, the pill to the left of the icon. */
-.top-right { display: flex; align-items: center; gap: 8px; }
+.top-right { display: flex; align-items: center; gap: 2px; }
 .thememenu { position: relative; }
 .themebtn { position: relative; display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: none; color: var(--ink); } /* 44px tap area, smaller visible circle */
+a.themebtn { text-decoration: none; }
 .themebtn::before { content: ''; position: absolute; width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); }
 .themebtn svg { position: relative; width: 20px; height: 20px; }
 .themelist { position: absolute; z-index: 20; right: 0; top: calc(100% + 6px); display: flex; flex-direction: column; min-width: 10rem; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 6px 20px rgb(0 0 0 / 0.18); }
@@ -227,3 +228,12 @@ input[type=checkbox] { width: 24px; min-height: 24px; flex: none; accent-color: 
 .about dt { margin: 0; }
 .about dd { margin: 0; text-align: right; color: var(--ink); }
 .about a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+
+/* The usage guide (guide.html). */
+.guide { max-width: 560px; margin: 0 auto; padding: 16px; padding-bottom: max(32px, env(safe-area-inset-bottom)); }
+.guide h1 { font-size: 1.4rem; }
+.guide h2 { margin-top: 24px; }
+.guide a { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-underline-offset: 3px; }
+.guide li { margin-bottom: 6px; }
+.guide dt { font-weight: 700; }
+.guide dd { margin: 0 0 10px; }

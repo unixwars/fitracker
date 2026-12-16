@@ -1,6 +1,7 @@
 // Application state. Components render this; the rules live in the modules it composes.
 import type { Auth } from './auth'
-import { createConfig, type DeviceSettings, type Theme } from './config'
+import { createConfig, type DeviceSettings } from './config'
+import { applyTheme } from './theme'
 import { ApiError, AuthExpired, NewerThanApp, ReferenceLayoutMismatch, UnrecognisedLayout } from './errors'
 import { createKv, type Kv } from './kv'
 import { applyPendingSnapshots, applyPending, makeOp, makeRepairOp, makeSnapshotOp, pendingCount, redo, undo, type Op } from './outbox'
@@ -43,12 +44,6 @@ const PRUNE_AFTER_MS = 30 * 86_400_000
 const RETRY_MS = 30_000
 const MAX_RETRY_MS = 600_000
 const FAILURES_BEFORE_MESSAGE = 3
-export const applyTheme = (theme: Theme): void => {
-  if (typeof document === 'undefined') return
-  if (theme === 'system') delete document.documentElement.dataset.theme
-  else document.documentElement.dataset.theme = theme
-}
-
 export class AppState {
   env: Env
   config

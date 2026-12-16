@@ -211,6 +211,7 @@ test('first-run choices are equal width with an "or" between them, folds have ch
   const a = (await page.getByTestId('create-from-template').boundingBox())!
   const b = (await page.getByTestId('link-existing').boundingBox())!
   const or = (await page.getByTestId('or').boundingBox())!
+  await expect(page.getByTestId('create-from-template')).toHaveText('Create a new sheet')
   expect(Math.abs(a.width - b.width)).toBeLessThan(1)
   expect(or.y).toBeGreaterThan(a.y + a.height - 1)
   expect(or.y + or.height).toBeLessThanOrEqual(b.y + 1)
@@ -352,4 +353,18 @@ test('By day lists the entry added last at the top of its day', async ({ page })
   await expect(today.filter({ hasText: '22.22' })).toBeVisible()
   const texts = await today.allInnerTexts()
   expect(texts.findIndex((t) => t.includes('22.22'))).toBeLessThan(texts.findIndex((t) => t.includes('11.11')))
+})
+
+test('the ? next to the appearance menu opens the usage guide, in the chosen theme', async ({ page }) => {
+  await page.goto('/')
+  await page.getByTestId('theme-menu').click()
+  await page.getByTestId('theme-dark').click()
+  const opened = page.waitForEvent('popup')
+  await page.getByRole('link', { name: 'How to use fitracker' }).click()
+  const guide = await opened
+  await expect(guide.getByRole('heading', { level: 1, name: 'How to use fitracker' })).toBeVisible()
+  for (const name of ['What you can record', 'Small differences are normal', 'What you can change in the app']) await expect(guide.getByRole('heading', { name })).toBeVisible()
+  await expect(guide.locator('html')).toHaveAttribute('data-theme', 'dark')
+  await guide.getByRole('link', { name: 'Back to the app' }).click()
+  await expect(guide.getByTestId('tab-add')).toBeVisible()
 })

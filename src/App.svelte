@@ -28,6 +28,10 @@
     <span class="brand"><img class="logo" src={import.meta.env.BASE_URL + 'favicon.svg'} alt="" width="28" height="28" /><strong><span class="fi">{messages.appName.slice(0, 2)}</span>{messages.appName.slice(2)}</strong></span>
     <span class="top-right">
       {#if app.pendingCount}<span class="pill info" role="status" data-testid="status-pill">{messages.syncPending(app.pendingCount)}</span>{/if}
+      <a class="themebtn" href={import.meta.env.BASE_URL + 'guide.html'} target="_blank" rel="noopener" aria-label={messages.help} title={messages.help} data-no-silent data-testid="help">
+        <!-- Lucide circle-question-mark without its circle: the button draws one. -->
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01" /></svg>
+      </a>
       <ThemeMenu {app} />
     </span>
   </header>

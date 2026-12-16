@@ -16,6 +16,7 @@ const sha = process.env.CF_PAGES_COMMIT_SHA ?? process.env.GITHUB_SHA ?? (() => 
 // https://vite.dev/config/
 export default defineConfig({
   base,
+  build: { rolldownOptions: { input: ['index.html', 'guide.html'] } },
   define: { __APP_VERSION__: JSON.stringify(version), __APP_SHA__: JSON.stringify(sha) },
   plugins: [
     svelte(),
